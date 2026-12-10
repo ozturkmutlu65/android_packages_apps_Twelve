@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/collapseMaterialButton"
+        style="@style/Widget.Twelve.NowPlaying.IconButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/now_playing_collapse"
+        android:tooltipText="@string/now_playing_collapse"
+        app:icon="@drawable/ic_keyboard_arrow_down" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/statsMaterialButton"
+        style="@style/Widget.Twelve.NowPlaying.Chip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        tools:text="OPUS" />
+
+    <Space
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/queueMaterialButton"
+        style="@style/Widget.Twelve.NowPlaying.IconButton"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:contentDescription="@string/now_playing_queue"
+        android:tooltipText="@string/now_playing_queue"
+        app:icon="@drawable/ic_playlist_play" />
+
+</LinearLayout>

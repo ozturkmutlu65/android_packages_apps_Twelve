@@ -5,23 +5,25 @@
 
 package org.lineageos.twelve.fragments
 
-import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.graphics.PixelFormat
-import android.icu.text.DecimalFormat
-import android.icu.text.DecimalFormatSymbols
-import android.media.audiofx.AudioEffect
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import android.os.Bundle
 import android.util.Log
 import android.view.SurfaceView
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.constraintlayout.widget.ConstraintLayout
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
-import androidx.core.widget.NestedScrollView
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -29,9 +31,9 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import androidx.navigation.fragment.findNavController
-import com.google.android.material.appbar.MaterialToolbar
+import coil3.asDrawable
+import coil3.toBitmap
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.flow.collect
@@ -44,9 +46,6 @@ import org.lineageos.twelve.ext.loadThumbnail
 import org.lineageos.twelve.ext.navigateSafe
 import org.lineageos.twelve.ext.updatePadding
 import org.lineageos.twelve.ext.updateValueAndRange
-import org.lineageos.twelve.models.FlowResult
-import org.lineageos.twelve.models.FlowResult.Companion.getOrNull
-import org.lineageos.twelve.models.OutputConfiguration
 import org.lineageos.twelve.models.PlaybackState
 import org.lineageos.twelve.models.RepeatMode
 import org.lineageos.twelve.models.Result
@@ -55,61 +54,42 @@ import org.lineageos.twelve.utils.PermissionsChecker
 import org.lineageos.twelve.utils.PermissionsUtils
 import org.lineageos.twelve.utils.TimestampFormatter
 import org.lineageos.twelve.viewmodels.NowPlayingViewModel
-import java.util.Locale
 import kotlin.math.roundToLong
 
 /**
- * Now playing fragment.
+ * Now playing screen: blurred cover in the background, big cover, controls below.
  */
 class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     // View models
     private val viewModel by viewModels<NowPlayingViewModel>()
 
     // Views
-    private val albumArtConstraintLayout by getViewProperty<ConstraintLayout?>(R.id.albumArtConstraintLayout)
     private val albumArtImageView by getViewProperty<ImageView>(R.id.albumArtImageView)
     private val albumTitleTextView by getViewProperty<TextView>(R.id.albumTitleTextView)
-    private val audioInformationMaterialButton by getViewProperty<MaterialButton>(R.id.audioInformationMaterialButton)
-    private val audioTitleTextView by getViewProperty<TextView>(R.id.audioTitleTextView)
     private val artistNameTextView by getViewProperty<TextView>(R.id.artistNameTextView)
-    private val currentLyricsTextView by getViewProperty<TextView>(R.id.currentLyricsTextView)
+    private val audioTitleTextView by getViewProperty<TextView>(R.id.audioTitleTextView)
+    private val backgroundImageView by getViewProperty<ImageView>(R.id.backgroundImageView)
+    private val collapseMaterialButton by getViewProperty<MaterialButton>(R.id.collapseMaterialButton)
     private val currentTimestampTextView by getViewProperty<TextView>(R.id.currentTimestampTextView)
     private val durationTimestampTextView by getViewProperty<TextView>(R.id.durationTimestampTextView)
-    private val equalizerMaterialButton by getViewProperty<MaterialButton>(R.id.equalizerMaterialButton)
-    private val fileTypeTextView by getViewProperty<TextView>(R.id.fileTypeTextView)
-    private val hiResImageView by getViewProperty<ImageView>(R.id.hiResImageView)
-    private val isFavoriteMaterialButton by getViewProperty<MaterialButton>(R.id.isFavoriteMaterialButton)
+    private val insetsFrameLayout by getViewProperty<FrameLayout>(R.id.insetsFrameLayout)
     private val linearProgressIndicator by getViewProperty<LinearProgressIndicator>(R.id.linearProgressIndicator)
-    private val lyricsMaterialCardView by getViewProperty<MaterialCardView>(R.id.lyricsMaterialCardView)
-    private val nestedScrollView by getViewProperty<NestedScrollView>(R.id.nestedScrollView)
-    private val nextLyricsTextView by getViewProperty<TextView>(R.id.nextLyricsTextView)
     private val nextTrackMaterialButton by getViewProperty<MaterialButton>(R.id.nextTrackMaterialButton)
-    private val outputDeviceImageView by getViewProperty<ImageView>(R.id.outputDeviceImageView)
     private val playPauseMaterialButton by getViewProperty<MaterialButton>(R.id.playPauseMaterialButton)
-    private val playbackSpeedMaterialButton by getViewProperty<MaterialButton>(R.id.playbackSpeedMaterialButton)
-    private val potentialIssuesImageView by getViewProperty<ImageView>(R.id.potentialIssuesImageView)
-    private val previousLyricsTextView by getViewProperty<TextView>(R.id.previousLyricsTextView)
     private val previousTrackMaterialButton by getViewProperty<MaterialButton>(R.id.previousTrackMaterialButton)
     private val progressSlider by getViewProperty<Slider>(R.id.progressSlider)
     private val queueMaterialButton by getViewProperty<MaterialButton>(R.id.queueMaterialButton)
-    private val repeatMarkerImageView by getViewProperty<ImageView>(R.id.repeatMarkerImageView)
     private val repeatMaterialButton by getViewProperty<MaterialButton>(R.id.repeatMaterialButton)
-    private val showLyricsMaterialButton by getViewProperty<MaterialButton>(R.id.showLyricsMaterialButton)
-    private val shuffleMarkerImageView by getViewProperty<ImageView>(R.id.shuffleMarkerImageView)
     private val shuffleMaterialButton by getViewProperty<MaterialButton>(R.id.shuffleMaterialButton)
-    private val statsMaterialCardView by getViewProperty<MaterialCardView>(R.id.statsMaterialCardView)
-    private val toolbar by getViewProperty<MaterialToolbar>(R.id.toolbar)
+    private val statsMaterialButton by getViewProperty<MaterialButton>(R.id.statsMaterialButton)
     private val visualizerMaterialButton by getViewProperty<MaterialButton>(R.id.visualizerMaterialButton)
     private val visualizerSurfaceView by getViewProperty<SurfaceView>(R.id.visualizerSurfaceView)
 
     // Progress slider state
     private var isProgressSliderDragging = false
 
-    // AudioFX
-    private val audioEffectsStartForResult =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            // Empty
-        }
+    // Status bar icons, restored when leaving
+    private var wasAppearanceLightStatusBars: Boolean? = null
 
     // Visualizer
     private val visualizerManager = NierVisualizerManager()
@@ -133,64 +113,57 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // Insets
-        ViewCompat.setOnApplyWindowInsetsListener(toolbar) { v, windowInsets ->
-            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+        // Insets: the background goes edge to edge, the content stays clear of the bars
+        ViewCompat.setOnApplyWindowInsetsListener(insetsFrameLayout) { v, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
 
             v.updatePadding(
                 insets,
                 start = true,
+                top = true,
                 end = true,
-            )
-
-            windowInsets
-        }
-
-        albumArtConstraintLayout?.let {
-            ViewCompat.setOnApplyWindowInsetsListener(it) { v, windowInsets ->
-                val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-
-                v.updatePadding(
-                    insets,
-                    bottom = true,
-                )
-
-                windowInsets
-            }
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(nestedScrollView) { v, windowInsets ->
-            val insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
-
-            v.updatePadding(
-                insets,
                 bottom = true,
             )
 
             windowInsets
         }
 
-        // Top bar
-        toolbar.setNavigationOnClickListener {
-            findNavController().navigateUp()
-        }
-
-        statsMaterialCardView.setOnClickListener {
-            findNavController().navigateSafe(
-                R.id.action_nowPlayingFragment_to_fragment_now_playing_stats_dialog
+        // Background blur
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            backgroundImageView.setRenderEffect(
+                RenderEffect.createBlurEffect(BLUR_RADIUS, BLUR_RADIUS, Shader.TileMode.CLAMP)
             )
+        } else {
+            backgroundImageView.alpha = 0.5f
         }
 
         // Visualizer
         visualizerSurfaceView.setZOrderOnTop(true)
         visualizerSurfaceView.holder.setFormat(PixelFormat.TRANSPARENT)
 
-        // Audio information
+        // Marquee
         audioTitleTextView.isSelected = true
         artistNameTextView.isSelected = true
         albumTitleTextView.isSelected = true
 
-        // Media controls
+        // Top bar
+        collapseMaterialButton.setOnClickListener {
+            findNavController().navigateUp()
+        }
+
+        statsMaterialButton.setOnClickListener {
+            findNavController().navigateSafe(
+                R.id.action_nowPlayingFragment_to_fragment_now_playing_stats_dialog
+            )
+        }
+
+        queueMaterialButton.setOnClickListener {
+            findNavController().navigateSafe(R.id.action_nowPlayingFragment_to_fragment_queue)
+        }
+
+        // Progress
         progressSlider.setLabelFormatter {
             TimestampFormatter.formatTimestampMillis(it)
         }
@@ -207,6 +180,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
             }
         )
 
+        // Controls
         shuffleMaterialButton.setOnClickListener {
             viewModel.toggleShuffleMode()
         }
@@ -227,58 +201,8 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
             viewModel.toggleRepeatMode()
         }
 
-        // Bottom bar buttons
-        playbackSpeedMaterialButton.setOnClickListener {
-            findNavController().navigateSafe(
-                R.id.action_nowPlayingFragment_to_fragment_playback_control_bottom_sheet_dialog
-            )
-        }
-
-        audioInformationMaterialButton.setOnClickListener {
-            viewModel.audio.value.getOrNull()?.let {
-                findNavController().navigateSafe(
-                    R.id.action_nowPlayingFragment_to_fragment_media_item_bottom_sheet_dialog,
-                    MediaItemBottomSheetDialogFragment.createBundle(
-                        it.uri,
-                        fromNowPlaying = true,
-                    )
-                )
-            }
-        }
-
-        equalizerMaterialButton.setOnClickListener {
-            // Open system equalizer
-            viewModel.audioSessionId.value?.let { audioSessionId ->
-                audioEffectsStartForResult.launch(
-                    Intent(AudioEffect.ACTION_DISPLAY_AUDIO_EFFECT_CONTROL_PANEL).apply {
-                        putExtra(AudioEffect.EXTRA_PACKAGE_NAME, requireContext().packageName)
-                        putExtra(AudioEffect.EXTRA_AUDIO_SESSION, audioSessionId)
-                        putExtra(AudioEffect.EXTRA_CONTENT_TYPE, AudioEffect.CONTENT_TYPE_MUSIC)
-                    },
-                    null
-                )
-            }
-        }
-
         visualizerMaterialButton.setOnClickListener {
             viewModel.nextVisualizerType()
-        }
-
-        queueMaterialButton.setOnClickListener {
-            findNavController().navigateSafe(R.id.action_nowPlayingFragment_to_fragment_queue)
-        }
-
-        isFavoriteMaterialButton.setOnClickListener {
-            lifecycleScope.launch {
-                isFavoriteMaterialButton.isEnabled = false
-                viewModel.toggleFavorites()
-                isFavoriteMaterialButton.isEnabled = true
-            }
-        }
-
-        // Lyrics
-        showLyricsMaterialButton.setOnClickListener {
-            findNavController().navigateSafe(R.id.action_nowPlayingFragment_to_fragment_lyrics)
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -296,44 +220,9 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
                 launch {
                     viewModel.playbackState.collectLatest {
-                        linearProgressIndicator.isVisible = it == PlaybackState.BUFFERING
-                    }
-                }
-
-                launch {
-                    viewModel.audio.collectLatest {
-                        when (it) {
-                            is FlowResult.Loading -> {
-                                // Do nothing
-                            }
-
-                            is FlowResult.Success -> {
-                                val audio = it.data
-
-                                isFavoriteMaterialButton.isVisible = true
-                                isFavoriteMaterialButton.setIconResource(
-                                    when (audio.isFavorite) {
-                                        true -> R.drawable.ic_heart_filled
-                                        false -> R.drawable.ic_heart_unfilled
-                                    }
-                                )
-                                isFavoriteMaterialButton.tooltipText = getString(
-                                    when (audio.isFavorite) {
-                                        true -> R.string.remove_from_favorites
-                                        false -> R.string.add_to_favorites
-                                    }
-                                )
-                            }
-
-                            is FlowResult.Failure -> {
-                                Log.e(
-                                    LOG_TAG,
-                                    "Error while loading audio, error: ${it.error}",
-                                    it.throwable
-                                )
-
-                                isFavoriteMaterialButton.isVisible = false
-                            }
+                        linearProgressIndicator.visibility = when (it) {
+                            PlaybackState.BUFFERING -> View.VISIBLE
+                            else -> View.INVISIBLE
                         }
                     }
                 }
@@ -354,7 +243,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         }
 
                         val albumTitle = mediaMetadata.albumTitle
-                            ?: getString(R.string.album_unknown)
+                        albumTitleTextView.isVisible = !albumTitle.isNullOrBlank()
                         if (albumTitleTextView.text != albumTitle) {
                             albumTitleTextView.text = albumTitle
                         }
@@ -368,12 +257,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                                 // Do nothing
                             }
 
-                            is Result.Success -> {
-                                albumArtImageView.loadThumbnail(
-                                    it.data,
-                                    placeholder = R.drawable.ic_music_note,
-                                )
-                            }
+                            is Result.Success -> loadArtwork(it.data)
 
                             is Result.Failure -> {
                                 Log.e(
@@ -381,66 +265,24 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                                     "Error while getting media artwork: ${it.error}",
                                     it.throwable
                                 )
+
+                                loadArtwork(null)
                             }
                         }
                     }
                 }
 
                 launch {
-                    viewModel.playbackParameters.collectLatest {
-                        playbackSpeedMaterialButton.text = getString(
-                            R.string.playback_speed_format,
-                            playbackSpeedFormatter.format(it.speed),
-                        )
-                    }
-                }
-
-                launch {
                     viewModel.displayFileType.collectLatest { displayFileType ->
-                        fileTypeTextView.text = displayFileType ?: getString(
+                        statsMaterialButton.text = displayFileType ?: getString(
                             R.string.audio_file_type_unknown_short
                         )
                     }
                 }
 
                 launch {
-                    viewModel.outputConfiguration.collectLatest { outputConfiguration ->
-                        outputConfiguration?.device?.type?.also {
-                            val deviceDrawableResId = when (it) {
-                                OutputConfiguration.Device.Type.BUILTIN ->
-                                    R.drawable.ic_mobile_speaker
-
-                                OutputConfiguration.Device.Type.HEADPHONES ->
-                                    R.drawable.ic_headphones
-
-                                OutputConfiguration.Device.Type.EXTERNAL_SPEAKERS ->
-                                    R.drawable.ic_speaker_group
-
-                                OutputConfiguration.Device.Type.BLUETOOTH ->
-                                    R.drawable.ic_bluetooth
-
-                                OutputConfiguration.Device.Type.HDMI ->
-                                    R.drawable.ic_settings_input_hdmi
-
-                                OutputConfiguration.Device.Type.USB ->
-                                    R.drawable.ic_usb
-
-                                OutputConfiguration.Device.Type.REMOTE ->
-                                    R.drawable.ic_cast
-
-                                OutputConfiguration.Device.Type.HEARING_AID ->
-                                    R.drawable.ic_hearing_aid
-                            }
-                            outputDeviceImageView.setImageResource(deviceDrawableResId)
-                            outputDeviceImageView.isVisible = true
-                        } ?: run {
-                            outputDeviceImageView.isVisible = false
-                        }
-
-                        hiResImageView.isVisible = outputConfiguration?.verdict?.hiRes == true
-
-                        potentialIssuesImageView.isVisible =
-                            outputConfiguration?.verdict?.potentialIssues?.isNotEmpty() == true
+                    viewModel.shuffleMode.collectLatest { shuffleModeEnabled ->
+                        shuffleMaterialButton.alpha = toggleAlpha(shuffleModeEnabled)
                     }
                 }
 
@@ -454,13 +296,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                                 RepeatMode.ONE -> R.drawable.ic_repeat_one
                             }
                         )
-                        repeatMarkerImageView.isVisible = it != RepeatMode.NONE
-                    }
-                }
-
-                launch {
-                    viewModel.shuffleMode.collectLatest { shuffleModeEnabled ->
-                        shuffleMarkerImageView.isVisible = shuffleModeEnabled
+                        repeatMaterialButton.alpha = toggleAlpha(it != RepeatMode.NONE)
                     }
                 }
 
@@ -469,17 +305,18 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         val durationMs = it.first ?: 0L
                         val currentPositionMs = it.second ?: 0L
 
-                        val newValueTo = durationMs.toFloat().takeIf { it > 0 } ?: 1f
-                        val newValue = currentPositionMs.toFloat()
-
                         progressSlider.updateValueAndRange(
-                            value = newValue,
-                            valueTo = newValueTo,
+                            value = currentPositionMs.toFloat(),
+                            valueTo = durationMs.toFloat().takeIf { it > 0 } ?: 1f,
                             isDragging = isProgressSliderDragging,
                         )
 
                         currentTimestampTextView.text =
                             TimestampFormatter.formatTimestampMillis(currentPositionMs)
+                        durationTimestampTextView.text = when (durationMs > 0) {
+                            true -> TimestampFormatter.formatTimestampMillis(durationMs)
+                            false -> "--:--"
+                        }
                     }
                 }
 
@@ -488,25 +325,17 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         shuffleMaterialButton.isEnabled = it.contains(
                             Player.COMMAND_SET_SHUFFLE_MODE
                         )
-
                         previousTrackMaterialButton.isEnabled = it.contains(
                             Player.COMMAND_SEEK_TO_PREVIOUS
                         )
-
                         playPauseMaterialButton.isEnabled = it.contains(
                             Player.COMMAND_PLAY_PAUSE
                         )
-
                         nextTrackMaterialButton.isEnabled = it.contains(
                             Player.COMMAND_SEEK_TO_NEXT
                         )
-
                         repeatMaterialButton.isEnabled = it.contains(
                             Player.COMMAND_SET_REPEAT_MODE
-                        )
-
-                        playbackSpeedMaterialButton.isEnabled = it.contains(
-                            Player.COMMAND_SET_SPEED_AND_PITCH
                         )
                     }
                 }
@@ -520,6 +349,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                 launch {
                     viewModel.isVisualizerEnabled.collectLatest { isVisualizerEnabled ->
                         visualizerSurfaceView.isVisible = isVisualizerEnabled
+                        visualizerMaterialButton.alpha = toggleAlpha(isVisualizerEnabled)
 
                         if (!isVisualizerEnabled) {
                             return@collectLatest
@@ -546,54 +376,30 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         }
                     }
                 }
-
-                launch {
-                    viewModel.lyricsLines.collectLatest {
-                        when (it) {
-                            is FlowResult.Loading -> {
-                                // Do nothing
-                            }
-
-                            is FlowResult.Success -> {
-                                val (lyrics, currentIndex) = it.data
-
-                                val index = currentIndex ?: 0
-
-                                val previousLyrics = lyrics.getOrNull(index - 1)
-                                val currentLyrics = lyrics.getOrNull(index)
-                                val nextLyrics = lyrics.getOrNull(index + 1)
-
-                                previousLyricsTextView.text = previousLyrics?.first?.text
-                                currentLyricsTextView.text = currentLyrics?.first?.text
-                                nextLyricsTextView.text = nextLyrics?.first?.text
-
-                                lyricsMaterialCardView.isVisible = true
-                            }
-
-                            is FlowResult.Failure -> {
-                                Log.e(
-                                    LOG_TAG,
-                                    "Error while loading lyrics: ${it.error}",
-                                    it.throwable
-                                )
-
-                                lyricsMaterialCardView.isVisible = false
-                            }
-                        }
-                    }
-                }
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
+
+        // The background is always dark, use light status bar icons
+        windowInsetsController()?.let {
+            wasAppearanceLightStatusBars = it.isAppearanceLightStatusBars
+            it.isAppearanceLightStatusBars = false
+        }
+
         if (isVisualizerStarted) {
             visualizerManager.resume()
         }
     }
 
     override fun onPause() {
+        wasAppearanceLightStatusBars?.let { light ->
+            windowInsetsController()?.isAppearanceLightStatusBars = light
+        }
+        wasAppearanceLightStatusBars = null
+
         if (isVisualizerStarted) {
             visualizerManager.pause()
         }
@@ -616,11 +422,65 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         super.onDestroy()
     }
 
+    private fun windowInsetsController() = activity?.window?.let { window ->
+        WindowCompat.getInsetsController(window, window.decorView)
+    }
+
+    /**
+     * Load the cover, use it as the blurred background and tint the controls with its color.
+     */
+    private fun loadArtwork(data: Any?) {
+        albumArtImageView.loadThumbnail(data) {
+            target(
+                onSuccess = { image ->
+                    val drawable = image.asDrawable(resources)
+                    albumArtImageView.setImageDrawable(drawable)
+                    backgroundImageView.setImageDrawable(
+                        drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
+                    )
+
+                    applyAccentColor(averageColor(image.toBitmap()))
+                },
+                onError = {
+                    albumArtImageView.setImageResource(R.drawable.ic_music_note)
+                    backgroundImageView.setImageDrawable(null)
+                    applyAccentColor(null)
+                },
+            )
+        }
+    }
+
+    private fun applyAccentColor(color: Int?) {
+        // A light version of the cover color for the play button and progress, white otherwise
+        val accent = color?.let { ColorUtils.blendARGB(it, Color.WHITE, 0.55f) } ?: Color.WHITE
+        val onAccent = color?.let { ColorUtils.blendARGB(it, Color.BLACK, 0.75f) } ?: Color.BLACK
+
+        playPauseMaterialButton.backgroundTintList = ColorStateList.valueOf(accent)
+        playPauseMaterialButton.iconTint = ColorStateList.valueOf(onAccent)
+
+        progressSlider.trackActiveTintList = ColorStateList.valueOf(accent)
+        progressSlider.thumbTintList = ColorStateList.valueOf(accent)
+        linearProgressIndicator.setIndicatorColor(accent)
+    }
+
+    private fun averageColor(bitmap: Bitmap): Int? = runCatching {
+        val software = when (bitmap.config) {
+            Bitmap.Config.HARDWARE -> bitmap.copy(Bitmap.Config.ARGB_8888, false)
+            else -> bitmap
+        }
+        Bitmap.createScaledBitmap(software, 1, 1, true).getPixel(0, 0)
+    }.onFailure {
+        Log.w(LOG_TAG, "Failed to get the cover color", it)
+    }.getOrNull()
+
+    private fun toggleAlpha(enabled: Boolean) = when (enabled) {
+        true -> 1f
+        false -> 0.45f
+    }
+
     companion object {
         private val LOG_TAG = NowPlayingFragment::class.simpleName!!
 
-        private val decimalFormatSymbols = DecimalFormatSymbols(Locale.ROOT)
-
-        private val playbackSpeedFormatter = DecimalFormat("0.#", decimalFormatSymbols)
+        private const val BLUR_RADIUS = 90f
     }
 }

@@ -348,4 +348,15 @@
     <string name="home_mode_offline">Offline</string>
     <string name="home_mode_online">Online</string>
     <string name="home_mode_online_disabled">Turn on online music in the settings first</string>
+
+    <!-- Now playing -->
+    <string name="now_playing_collapse">Collapse</string>
+    <string name="now_playing_queue">Queue</string>
+    <string name="now_playing_progress">Playback position</string>
+    <string name="now_playing_shuffle">Shuffle</string>
+    <string name="now_playing_previous">Previous</string>
+    <string name="now_playing_play_pause">Play or pause</string>
+    <string name="now_playing_next">Next</string>
+    <string name="now_playing_repeat">Repeat</string>
+    <string name="now_playing_visualizer">Visualizer</string>
 </resources>

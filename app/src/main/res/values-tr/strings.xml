@@ -238,4 +238,15 @@
     <string name="home_mode_offline">Çevrim dışı</string>
     <string name="home_mode_online">Çevrim içi</string>
     <string name="home_mode_online_disabled">Önce ayarlardan çevrim içi müziği aç</string>
+
+    <!-- Now playing -->
+    <string name="now_playing_collapse">Küçült</string>
+    <string name="now_playing_queue">Sıra</string>
+    <string name="now_playing_progress">Çalma konumu</string>
+    <string name="now_playing_shuffle">Karıştır</string>
+    <string name="now_playing_previous">Önceki</string>
+    <string name="now_playing_play_pause">Çal veya duraklat</string>
+    <string name="now_playing_next">Sonraki</string>
+    <string name="now_playing_repeat">Tekrarla</string>
+    <string name="now_playing_visualizer">Görselleştirici</string>
 </resources>
