@@ -103,7 +103,8 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="8dp"
         android:gravity="center"
         android:orientation="horizontal">
 
@@ -172,29 +173,6 @@
             android:contentDescription="@string/now_playing_repeat"
             android:tooltipText="@string/now_playing_repeat"
             app:icon="@drawable/ic_repeat" />
-
-    </LinearLayout>
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/visualizerMaterialButton"
-            style="@style/Widget.Twelve.NowPlaying.IconButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:contentDescription="@string/now_playing_visualizer"
-            android:tooltipText="@string/now_playing_visualizer"
-            app:icon="@drawable/ic_graphic_eq" />
-
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:layout_weight="1" />
 
     </LinearLayout>
 

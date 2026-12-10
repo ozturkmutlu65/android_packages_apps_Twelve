@@ -25,13 +25,6 @@
         android:layout_height="match_parent"
         android:background="@drawable/bg_now_playing_scrim" />
 
-    <SurfaceView
-        android:id="@+id/visualizerSurfaceView"
-        android:layout_width="match_parent"
-        android:layout_height="260dp"
-        android:layout_gravity="bottom"
-        android:visibility="gone" />
-
     <FrameLayout
         android:id="@+id/insetsFrameLayout"
         android:layout_width="match_parent"

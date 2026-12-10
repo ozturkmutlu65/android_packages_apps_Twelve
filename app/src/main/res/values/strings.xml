@@ -361,5 +361,4 @@
     <string name="now_playing_play_pause">Play or pause</string>
     <string name="now_playing_next">Next</string>
     <string name="now_playing_repeat">Repeat</string>
-    <string name="now_playing_visualizer">Visualizer</string>
 </resources>

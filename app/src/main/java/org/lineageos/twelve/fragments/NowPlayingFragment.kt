@@ -8,13 +8,11 @@ package org.lineageos.twelve.fragments
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.PixelFormat
 import android.graphics.RenderEffect
 import android.graphics.Shader
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.view.SurfaceView
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.ImageView
@@ -36,10 +34,8 @@ import coil3.toBitmap
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
-import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import me.bogerchan.niervisualizer.NierVisualizerManager
 import org.lineageos.twelve.R
 import org.lineageos.twelve.ext.getViewProperty
 import org.lineageos.twelve.ext.loadThumbnail
@@ -49,9 +45,6 @@ import org.lineageos.twelve.ext.updateValueAndRange
 import org.lineageos.twelve.models.PlaybackState
 import org.lineageos.twelve.models.RepeatMode
 import org.lineageos.twelve.models.Result
-import org.lineageos.twelve.ui.visualizer.VisualizerNVDataSource
-import org.lineageos.twelve.utils.PermissionsChecker
-import org.lineageos.twelve.utils.PermissionsUtils
 import org.lineageos.twelve.utils.TimestampFormatter
 import org.lineageos.twelve.viewmodels.NowPlayingViewModel
 import kotlin.math.roundToLong
@@ -82,33 +75,12 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private val repeatMaterialButton by getViewProperty<MaterialButton>(R.id.repeatMaterialButton)
     private val shuffleMaterialButton by getViewProperty<MaterialButton>(R.id.shuffleMaterialButton)
     private val statsMaterialButton by getViewProperty<MaterialButton>(R.id.statsMaterialButton)
-    private val visualizerMaterialButton by getViewProperty<MaterialButton>(R.id.visualizerMaterialButton)
-    private val visualizerSurfaceView by getViewProperty<SurfaceView>(R.id.visualizerSurfaceView)
 
     // Progress slider state
     private var isProgressSliderDragging = false
 
     // Status bar icons, restored when leaving
     private var wasAppearanceLightStatusBars: Boolean? = null
-
-    // Visualizer
-    private val visualizerManager = NierVisualizerManager()
-    private val visualizerNVDataSource by lazy { VisualizerNVDataSource() }
-    private var isVisualizerStarted = false
-
-    // Permissions
-    private val visualizerPermissionsChecker = PermissionsChecker(
-        this,
-        PermissionsUtils.visualizerPermissions,
-        true,
-        R.string.visualizer_permissions_toast,
-    )
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        visualizerManager.init(visualizerNVDataSource)
-    }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -138,10 +110,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         } else {
             backgroundImageView.alpha = 0.5f
         }
-
-        // Visualizer
-        visualizerSurfaceView.setZOrderOnTop(true)
-        visualizerSurfaceView.holder.setFormat(PixelFormat.TRANSPARENT)
 
         // Marquee
         audioTitleTextView.isSelected = true
@@ -199,10 +167,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
         repeatMaterialButton.setOnClickListener {
             viewModel.toggleRepeatMode()
-        }
-
-        visualizerMaterialButton.setOnClickListener {
-            viewModel.nextVisualizerType()
         }
 
         viewLifecycleOwner.lifecycleScope.launch {
@@ -339,43 +303,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                         )
                     }
                 }
-
-                launch {
-                    viewModel.audioSessionId.collectLatest {
-                        visualizerNVDataSource.setAudioSessionId(it)
-                    }
-                }
-
-                launch {
-                    viewModel.isVisualizerEnabled.collectLatest { isVisualizerEnabled ->
-                        visualizerSurfaceView.isVisible = isVisualizerEnabled
-                        visualizerMaterialButton.alpha = toggleAlpha(isVisualizerEnabled)
-
-                        if (!isVisualizerEnabled) {
-                            return@collectLatest
-                        }
-
-                        visualizerPermissionsChecker.withPermissionsGranted {
-                            launch {
-                                visualizerNVDataSource.workFlow.collect()
-                            }
-
-                            launch {
-                                viewModel.currentVisualizerType.collectLatest {
-                                    it.factory.invoke()?.let { renderers ->
-                                        visualizerManager.start(visualizerSurfaceView, renderers)
-                                        isVisualizerStarted = true
-                                    } ?: run {
-                                        if (isVisualizerStarted) {
-                                            visualizerManager.stop()
-                                            isVisualizerStarted = false
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }
@@ -388,10 +315,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
             wasAppearanceLightStatusBars = it.isAppearanceLightStatusBars
             it.isAppearanceLightStatusBars = false
         }
-
-        if (isVisualizerStarted) {
-            visualizerManager.resume()
-        }
     }
 
     override fun onPause() {
@@ -400,26 +323,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         }
         wasAppearanceLightStatusBars = null
 
-        if (isVisualizerStarted) {
-            visualizerManager.pause()
-        }
-
         super.onPause()
-    }
-
-    override fun onDestroyView() {
-        if (isVisualizerStarted) {
-            visualizerManager.stop()
-        }
-        isVisualizerStarted = false
-
-        super.onDestroyView()
-    }
-
-    override fun onDestroy() {
-        visualizerManager.release()
-
-        super.onDestroy()
     }
 
     private fun windowInsetsController() = activity?.window?.let { window ->
