@@ -264,10 +264,13 @@ object YouTubeMusicParser {
             }
 
         if (videoId != null) {
-            // Without a linked artist, the first plain run is usually the artist name
+            // Without a linked artist, the first plain run is usually the artist name. Album
+            // tracks have the play count there instead ("14 Mn dinlenme", "1.2M plays"):
+            // skip anything that starts with a number.
             val artistName = artistRun?.text ?: otherRuns.firstOrNull {
                 val text = it.text?.trim()
-                !text.isNullOrEmpty() && text != "•" && !durationRegex.matches(text)
+                !text.isNullOrEmpty() && text != "•" && !durationRegex.matches(text) &&
+                        !text.first().isDigit()
             }?.text
 
             return YtmItem(

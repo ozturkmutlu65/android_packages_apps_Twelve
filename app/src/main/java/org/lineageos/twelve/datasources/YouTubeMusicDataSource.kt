@@ -418,8 +418,13 @@ class YouTubeMusicDataSource(
                 .filter { it.kind == YtmItem.Kind.SONG }
                 .distinctBy { it.id }
                 .mapIndexed { index, item ->
+                    // Tracks only link their artist when it differs from the album's one
+                    val hasOwnArtist = item.artistId != null
                     item.copy(
-                        artistName = item.artistName ?: header?.artistName,
+                        artistName = when (hasOwnArtist) {
+                            true -> item.artistName
+                            false -> header?.artistName ?: item.artistName
+                        },
                         artistId = item.artistId ?: header?.artistId,
                         albumTitle = album.title,
                         albumId = browseId,
