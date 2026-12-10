@@ -30,6 +30,7 @@ import coil3.toBitmap
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import org.lineageos.twelve.R
@@ -180,6 +181,11 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    // Keep the current song loaded: the more options menu reads it
+                    viewModel.audio.collect()
+                }
+
                 launch {
                     viewModel.isPlaying.collectLatest { isPlaying ->
                         playPauseMaterialButton.setIconResource(
