@@ -17,4 +17,5 @@
     <dimen name="home_section_thumbnail_size">156dp</dimen>
     <dimen name="now_playing_play_button_size">68dp</dimen>
     <dimen name="now_playing_play_button_radius">34dp</dimen>
+    <dimen name="now_playing_placeholder_padding">96dp</dimen>
 </resources>

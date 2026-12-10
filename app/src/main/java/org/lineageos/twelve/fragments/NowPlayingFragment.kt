@@ -415,14 +415,37 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         albumArtImageView.loadThumbnail(data) {
             target(
                 onSuccess = { image ->
+                    showCover(true)
                     albumArtImageView.setImageBitmap(image.toBitmap())
                     applyCoverColor(averageColor(image.toBitmap()))
                 },
                 onError = {
+                    showCover(false)
                     albumArtImageView.setImageResource(R.drawable.ic_music_note)
                     applyCoverColor(null)
                 },
             )
+        }
+    }
+
+    /**
+     * A cover fills the card; without one, show a small faded note in the middle instead of a
+     * giant black one.
+     */
+    private fun showCover(hasCover: Boolean) {
+        val padding = when (hasCover) {
+            true -> 0
+            false -> albumArtImageView.width.takeIf { it > 0 }?.let { it / 3 }
+                ?: resources.getDimensionPixelSize(R.dimen.now_playing_placeholder_padding)
+        }
+        albumArtImageView.setPadding(padding, padding, padding, padding)
+        albumArtImageView.scaleType = when (hasCover) {
+            true -> ImageView.ScaleType.CENTER_CROP
+            false -> ImageView.ScaleType.FIT_CENTER
+        }
+        albumArtImageView.imageTintList = when (hasCover) {
+            true -> null
+            false -> ColorStateList.valueOf(PLACEHOLDER_TINT_COLOR)
         }
     }
 
@@ -480,5 +503,6 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         private const val BACKGROUND_END_COLOR = 0xFF121212.toInt()
         private const val DEFAULT_ACCENT_COLOR = 0xFF9EF0E4.toInt()
         private const val INACTIVE_TOGGLE_COLOR = 0xB3FFFFFF.toInt()
+        private const val PLACEHOLDER_TINT_COLOR = 0x66FFFFFF
     }
 }
