@@ -18,6 +18,7 @@ import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.HeartRating
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Rating
 import androidx.media3.common.TrackSelectionParameters
@@ -199,6 +200,29 @@ class PlaybackService : MediaLibraryService() {
 
     private val outputConfigurationRepository by lazy {
         (application as TwelveApplication).outputConfigurationRepository
+    }
+
+    /**
+     * When a song can't be loaded (stream not available, network error), log why and move on to
+     * the next one instead of stopping the whole queue.
+     */
+    private val skipOnSourceErrorListener = object : Player.Listener {
+        override fun onPlayerError(error: PlaybackException) {
+            Log.e(
+                LOG_TAG,
+                "Playback error ${error.errorCodeName} on ${player.currentMediaItem?.mediaId}",
+                error
+            )
+
+            val isSourceError = error.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..
+                    PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED
+
+            if (isSourceError && player.hasNextMediaItem()) {
+                player.seekToNextMediaItem()
+                player.prepare()
+                player.play()
+            }
+        }
     }
 
     private val analyticsListener by lazy {
@@ -508,6 +532,7 @@ class PlaybackService : MediaLibraryService() {
         )
 
         player.addAnalyticsListener(analyticsListener)
+        player.addListener(skipOnSourceErrorListener)
 
         lifecycleScope.launch {
             player.listen { events ->

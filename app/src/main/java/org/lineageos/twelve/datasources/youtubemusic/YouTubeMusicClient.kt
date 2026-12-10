@@ -36,6 +36,7 @@ import org.schabi.newpipe.extractor.stream.AudioStream
 import org.schabi.newpipe.extractor.stream.AudioTrackType
 import org.schabi.newpipe.extractor.stream.DeliveryMethod
 import org.schabi.newpipe.extractor.stream.StreamExtractor
+import org.schabi.newpipe.extractor.stream.Stream as NewPipeStream
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
@@ -208,6 +209,10 @@ class YouTubeMusicClient(
         } catch (e: ExtractionException) {
             Log.e(LOG_TAG, "Failed to extract details of $videoId", e)
             Result.Failure(Error.NOT_FOUND)
+        } catch (e: Exception) {
+            // NewPipe's JavaScript handling can throw pretty much anything
+            Log.e(LOG_TAG, "Unexpected error while getting details of $videoId", e)
+            Result.Failure(Error.INVALID_RESPONSE)
         }
     }
 
@@ -222,6 +227,8 @@ class YouTubeMusicClient(
             it.expiresAtMs - System.currentTimeMillis() > STREAM_EXPIRY_MARGIN_MS
         }?.let { return it }
 
+        Log.i(LOG_TAG, "Resolving stream of $videoId")
+
         val stream = try {
             pickAudioStream(fetchStreamExtractor(videoId))
         } catch (e: IOException) {
@@ -229,6 +236,9 @@ class YouTubeMusicClient(
             null
         } catch (e: ExtractionException) {
             Log.e(LOG_TAG, "Failed to extract streams of $videoId", e)
+            null
+        } catch (e: Exception) {
+            Log.e(LOG_TAG, "Unexpected error while resolving $videoId", e)
             null
         }
 
@@ -253,22 +263,38 @@ class YouTubeMusicClient(
      * Pick the best progressive audio stream, preferring the original audio track and Opus.
      */
     private fun pickAudioStream(extractor: StreamExtractor): Stream? {
-        val streams = try {
+        val allAudioStreams = try {
             extractor.audioStreams
         } catch (e: ExtractionException) {
             Log.e(LOG_TAG, "Failed to get audio streams", e)
-            return null
-        }.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
+            listOf()
+        }
+        val streams = allAudioStreams.filter {
+            it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+        }
 
         val original = streams.filter {
             it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL
         }
 
-        val best = original.ifEmpty { streams }.maxWithOrNull(
-            compareBy<AudioStream> {
-                if (it.format == MediaFormat.WEBMA_OPUS) 1 else 0
-            }.thenBy { it.averageBitrate }
-        ) ?: return null
+        val best: NewPipeStream = original.ifEmpty { streams }
+            .maxWithOrNull(
+                compareBy<AudioStream> {
+                    if (it.format == MediaFormat.WEBMA_OPUS) 1 else 0
+                }.thenBy { it.averageBitrate }
+            )
+            ?: muxedFallback(extractor)
+            ?: run {
+                Log.w(
+                    LOG_TAG,
+                    "No progressive stream, got: " + allAudioStreams.joinToString {
+                        "${it.format}/${it.deliveryMethod}"
+                    }
+                )
+                return null
+            }
+
+        Log.i(LOG_TAG, "Picked ${best.format} (${best.deliveryMethod})")
 
         val url = best.content
         val expire = Uri.parse(url).getQueryParameter("expire")?.toLongOrNull()
@@ -377,6 +403,21 @@ class YouTubeMusicClient(
         ALBUMS("EgWKAQIYAWoKEAkQAxAEEAkQBQ%3D%3D"),
         ARTISTS("EgWKAQIgAWoKEAkQChAFEAMQBA%3D%3D"),
         PLAYLISTS("EgeKAQQoAEABagoQAxAEEAoQCRAF"),
+    }
+
+    /**
+     * Some videos have no audio only progressive stream: take the smallest progressive stream
+     * that has both audio and video.
+     */
+    private fun muxedFallback(extractor: StreamExtractor): NewPipeStream? = try {
+        extractor.videoStreams
+            .filter {
+                !it.isVideoOnly && it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP
+            }
+            .minByOrNull { it.height }
+    } catch (e: Exception) {
+        Log.e(LOG_TAG, "Failed to get video streams", e)
+        null
     }
 
     companion object {

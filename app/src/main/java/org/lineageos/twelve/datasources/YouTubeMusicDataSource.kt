@@ -6,6 +6,7 @@
 package org.lineageos.twelve.datasources
 
 import android.net.Uri
+import android.util.Log
 import android.util.LruCache
 import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
@@ -269,6 +270,8 @@ class YouTubeMusicDataSource(
             return@mapWithInstanceOf Result.Success(it)
         }
 
+        Log.i(LOG_TAG, "$videoId isn't cached, fetching its details")
+
         client.videoDetails(videoId).map { details ->
             YtmItem(
                 kind = YtmItem.Kind.SONG,
@@ -480,6 +483,8 @@ class YouTubeMusicDataSource(
         .build()
 
     companion object {
+        private const val LOG_TAG = "YouTubeMusicDataSource"
+
         const val SCHEME = "ytmusic"
         private const val AUTHORITY = "music"
 
