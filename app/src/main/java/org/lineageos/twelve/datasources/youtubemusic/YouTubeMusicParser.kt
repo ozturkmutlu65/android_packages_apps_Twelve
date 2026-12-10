@@ -120,6 +120,47 @@ object YouTubeMusicParser {
     }
 
     /**
+     * Songs of a "next" (radio / up next) response.
+     */
+    fun parseQueue(root: JsonElement): List<YtmItem> = buildList {
+        walk(root) { key, value ->
+            if (key == "playlistPanelVideoRenderer" && value is JsonObject) {
+                parsePlaylistPanelVideo(value)?.let { add(it) }
+                false
+            } else {
+                true
+            }
+        }
+    }
+
+    private fun parsePlaylistPanelVideo(item: JsonObject): YtmItem? {
+        val videoId = item.str("videoId")
+            ?: item.obj("navigationEndpoint")?.obj("watchEndpoint")?.str("videoId")
+            ?: return null
+
+        val bylineRuns = runs(item["longBylineText"]).ifEmpty { runs(item["shortBylineText"]) }
+        val artistRun = bylineRuns.firstOrNull { browseIdOf(it)?.isArtistId() == true }
+        val albumRun = bylineRuns.firstOrNull { browseIdOf(it)?.isAlbumId() == true }
+        val year = bylineRuns.mapNotNull { it.text?.trim() }
+            .firstOrNull { yearRegex.matches(it) }?.toIntOrNull()
+
+        return YtmItem(
+            kind = YtmItem.Kind.SONG,
+            id = videoId,
+            title = runsText(item["title"]),
+            artistName = artistRun?.text ?: bylineRuns.firstOrNull()?.text,
+            artistId = artistRun?.let { browseIdOf(it) },
+            albumTitle = albumRun?.text,
+            albumId = albumRun?.let { browseIdOf(it) },
+            durationMs = runsText(item["lengthText"])?.trim()
+                ?.takeIf { durationRegex.matches(it) }
+                ?.let { parseDuration(it) },
+            year = year,
+            thumbnailUrl = largestThumbnail(item),
+        )
+    }
+
+    /**
      * A token to load the next page of a list.
      *
      * @param legacy Whether it goes in the URL (ctoken) rather than in the request body

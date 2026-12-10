@@ -227,6 +227,8 @@
     <string name="online_header">Çevrim içi</string>
     <string name="online_music">Çevrim içi müzik</string>
     <string name="online_music_summary">Cihazda olmayan şarkıları dinlemek için YouTube Music\'i sağlayıcı olarak göster</string>
+    <string name="autoplay_similar">Benzer şarkıları otomatik çal</string>
+    <string name="autoplay_similar_summary">Sıra bitmek üzereyken çalan şarkıya benzer şarkılar eklenir, YouTube Music\'teki gibi</string>
     <string name="youtube_music_region">Bölge</string>
     <string name="youtube_music_hits">Şu an hit olan şarkılar</string>
     <string name="youtube_music_language">Dil</string>

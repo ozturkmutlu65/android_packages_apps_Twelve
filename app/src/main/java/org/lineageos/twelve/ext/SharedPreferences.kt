@@ -95,6 +95,11 @@ private const val ONLINE_MUSIC_DEFAULT = true
 val SharedPreferences.onlineMusic: Boolean
     get() = getBoolean(ONLINE_MUSIC_KEY, ONLINE_MUSIC_DEFAULT)
 
+const val AUTOPLAY_SIMILAR_KEY = "autoplay_similar"
+private const val AUTOPLAY_SIMILAR_DEFAULT = true
+val SharedPreferences.autoplaySimilar: Boolean
+    get() = getBoolean(AUTOPLAY_SIMILAR_KEY, AUTOPLAY_SIMILAR_DEFAULT)
+
 // Experimental prefs
 const val SPLIT_LOCAL_DEVICES_KEY = "split_local_devices"
 private const val SPLIT_LOCAL_DEVICES_DEFAULT = false

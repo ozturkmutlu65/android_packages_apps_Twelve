@@ -337,6 +337,8 @@
     <string name="online_header">Online</string>
     <string name="online_music">Online music</string>
     <string name="online_music_summary">Show YouTube Music as a provider to stream songs that aren\'t on this device</string>
+    <string name="autoplay_similar">Autoplay similar songs</string>
+    <string name="autoplay_similar_summary">When the queue is about to end, add songs like the one playing, like YouTube Music does</string>
     <string name="youtube_music_region">Region</string>
     <string name="youtube_music_hits">Hits right now</string>
     <string name="youtube_music_language">Language</string>

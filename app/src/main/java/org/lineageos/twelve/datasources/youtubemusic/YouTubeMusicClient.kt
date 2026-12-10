@@ -144,6 +144,20 @@ class YouTubeMusicClient(
 
     suspend fun newReleases() = browse(NEW_RELEASES_BROWSE_ID)
 
+    /**
+     * YouTube Music's radio for a song: the songs it would play next, like its "Up next" tab.
+     */
+    suspend fun radio(videoId: String) = request(
+        InnerTubeClient.WEB_REMIX,
+        "next",
+    ) {
+        put("videoId", videoId)
+        put("playlistId", "RDAMVM$videoId")
+        put("isAudioOnly", true)
+        put("enablePersistentPlaylistPanel", true)
+        put("tunerSettingValue", "AUTOMIX_SETTING_NORMAL")
+    }
+
     private suspend fun browseContinuation(
         continuation: YouTubeMusicParser.Continuation,
     ) = when (continuation.legacy) {

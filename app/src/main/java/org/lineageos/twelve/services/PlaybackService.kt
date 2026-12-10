@@ -21,6 +21,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.Rating
+import androidx.media3.common.Timeline
 import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.listen
 import androidx.media3.common.util.ExperimentalApi
@@ -51,9 +52,11 @@ import kotlinx.coroutines.withContext
 import org.lineageos.twelve.MainActivity
 import org.lineageos.twelve.R
 import org.lineageos.twelve.TwelveApplication
+import org.lineageos.twelve.datasources.YouTubeMusicDataSource
 import org.lineageos.twelve.datasources.youtubemusic.YouTubeMusicStreamResolver
 import org.lineageos.twelve.ext.Bundle
 import org.lineageos.twelve.ext.enableFloatOutput
+import org.lineageos.twelve.ext.autoplaySimilar
 import org.lineageos.twelve.ext.enableOffload
 import org.lineageos.twelve.ext.mapAsync
 import org.lineageos.twelve.ext.mediaItems
@@ -200,6 +203,68 @@ class PlaybackService : MediaLibraryService() {
 
     private val outputConfigurationRepository by lazy {
         (application as TwelveApplication).outputConfigurationRepository
+    }
+
+    /**
+     * Like YouTube Music and Spotify: when an online song is playing and the queue is about to
+     * end, append songs similar to it so the music never stops.
+     */
+    private var autoplaySeedMediaId: String? = null
+
+    private val autoplaySimilarListener = object : Player.Listener {
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            maybeAppendSimilarSongs()
+        }
+
+        override fun onTimelineChanged(timeline: Timeline, reason: Int) {
+            maybeAppendSimilarSongs()
+        }
+    }
+
+    private fun maybeAppendSimilarSongs() {
+        if (!sharedPreferences.autoplaySimilar) {
+            return
+        }
+
+        val current = player.currentMediaItem ?: return
+        val mediaId = current.mediaId
+        val uri = runCatching { mediaId.toUri() }.getOrNull() ?: return
+
+        // Only online songs have similar songs, and repeat already keeps the music going
+        if (uri.scheme != YouTubeMusicDataSource.SCHEME ||
+            player.repeatMode != Player.REPEAT_MODE_OFF
+        ) {
+            return
+        }
+
+        val remaining = player.mediaItemCount - player.currentMediaItemIndex - 1
+        if (remaining >= AUTOPLAY_MIN_REMAINING || autoplaySeedMediaId == mediaId) {
+            return
+        }
+        autoplaySeedMediaId = mediaId
+
+        lifecycleScope.launch {
+            val related = withContext(Dispatchers.IO) {
+                runCatching { mediaRepository.related(uri) }
+                    .onFailure { Log.e(LOG_TAG, "Failed to get similar songs", it) }
+                    .getOrNull()
+                    .orEmpty()
+            }
+
+            val queued = (0 until player.mediaItemCount)
+                .map { player.getMediaItemAt(it).mediaId }
+                .toSet()
+
+            val newItems = related
+                .filter { it.uri.toString() !in queued }
+                .take(AUTOPLAY_BATCH_SIZE)
+                .map { it.toMedia3MediaItem(resources) }
+
+            if (newItems.isNotEmpty()) {
+                Log.i(LOG_TAG, "Adding ${newItems.size} similar songs after $mediaId")
+                player.addMediaItems(newItems)
+            }
+        }
     }
 
     /**
@@ -533,6 +598,7 @@ class PlaybackService : MediaLibraryService() {
 
         player.addAnalyticsListener(analyticsListener)
         player.addListener(skipOnSourceErrorListener)
+        player.addListener(autoplaySimilarListener)
 
         lifecycleScope.launch {
             player.listen { events ->
@@ -741,6 +807,13 @@ class PlaybackService : MediaLibraryService() {
 
     companion object {
         private val LOG_TAG = PlaybackService::class.simpleName!!
+
+        /**
+         * Add similar songs when fewer than this many are left after the current one.
+         */
+        private const val AUTOPLAY_MIN_REMAINING = 2
+
+        private const val AUTOPLAY_BATCH_SIZE = 20
 
         /**
          * Toggles play/pause. On play request and empty queue, resumption playlist will be loaded.

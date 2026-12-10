@@ -362,6 +362,11 @@ class MediaRepository(
         }
 
     /**
+     * Songs similar to the given one, used to keep the queue going. Only online songs have some.
+     */
+    suspend fun related(audioUri: Uri) = youTubeMusicDataSource.related(audioUri)
+
+    /**
      * @see MediaDataSource.setFavorite
      */
     suspend fun setFavorite(audioUri: Uri, favorite: Boolean) =

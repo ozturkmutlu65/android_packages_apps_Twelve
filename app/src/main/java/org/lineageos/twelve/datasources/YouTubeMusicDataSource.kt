@@ -425,6 +425,23 @@ class YouTubeMusicDataSource(
         isFavorite: Boolean,
     ): MediaRequestStatus<Unit> = Result.Failure(Error.NOT_IMPLEMENTED)
 
+    /**
+     * Songs similar to the given one, to keep playing after it. The song itself is left out.
+     */
+    suspend fun related(audioUri: Uri): List<Audio> {
+        if (audioUri.scheme != SCHEME || audioUri.pathSegments.firstOrNull() != AUDIO_PATH) {
+            return listOf()
+        }
+        val videoId = audioUri.lastPathSegment ?: return listOf()
+
+        return YouTubeMusic.client.radio(videoId).getOrNull()
+            ?.let { YouTubeMusicParser.parseQueue(it) }
+            ?.filter { it.id != videoId }
+            ?.distinctBy { it.id }
+            ?.map { it.toAudio() }
+            .orEmpty()
+    }
+
     private suspend fun searchItems(
         client: YouTubeMusicClient,
         query: String,
