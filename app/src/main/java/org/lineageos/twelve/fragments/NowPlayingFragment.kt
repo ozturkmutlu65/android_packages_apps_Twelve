@@ -32,6 +32,7 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.lineageos.twelve.R
 import org.lineageos.twelve.ext.getViewProperty
@@ -44,6 +45,8 @@ import org.lineageos.twelve.models.OutputConfiguration
 import org.lineageos.twelve.models.PlaybackState
 import org.lineageos.twelve.models.RepeatMode
 import org.lineageos.twelve.models.Result
+import org.lineageos.twelve.ui.views.SwipeDownDismissLayout
+import org.lineageos.twelve.utils.PlaybackSource
 import org.lineageos.twelve.utils.TimestampFormatter
 import org.lineageos.twelve.viewmodels.NowPlayingViewModel
 import kotlin.math.roundToLong
@@ -72,6 +75,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private val progressSlider by getViewProperty<Slider>(R.id.progressSlider)
     private val queueMaterialButton by getViewProperty<MaterialButton>(R.id.queueMaterialButton)
     private val repeatMaterialButton by getViewProperty<MaterialButton>(R.id.repeatMaterialButton)
+    private val swipeDownDismissLayout by getViewProperty<SwipeDownDismissLayout>(R.id.swipeDownDismissLayout)
     private val sourceTextView by getViewProperty<TextView>(R.id.sourceTextView)
     private val shuffleMaterialButton by getViewProperty<MaterialButton>(R.id.shuffleMaterialButton)
     private val statsMaterialButton by getViewProperty<MaterialButton>(R.id.statsMaterialButton)
@@ -113,6 +117,11 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         // Marquee
         audioTitleTextView.isSelected = true
         artistNameTextView.isSelected = true
+
+        // Drag down anywhere to go back, like closing the player in the big music apps
+        swipeDownDismissLayout.onDismiss = {
+            findNavController().navigateUp()
+        }
 
         // Top bar
         collapseMaterialButton.setOnClickListener {
@@ -221,10 +230,31 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                             artistNameTextView.text = artistName
                         }
 
-                        // Like "Playing from": the album, or the artist when there's none
-                        val source = mediaMetadata.albumTitle?.takeIf { it.isNotBlank() }
-                            ?: artistName
-                        if (sourceTextView.text != source) {
+                    }
+                }
+
+                launch {
+                    // "Now playing" subtitle: where the queue was started from (search, a home
+                    // section, an album...), "autoplay" for the songs added after it, and the
+                    // album or artist when nothing is known
+                    combine(
+                        viewModel.mediaItem,
+                        viewModel.mediaMetadata,
+                        PlaybackSource.label,
+                        PlaybackSource.autoplayMediaIds,
+                    ) { mediaItem, mediaMetadata, label, autoplayMediaIds ->
+                        when {
+                            mediaItem?.mediaId?.let { it in autoplayMediaIds } == true ->
+                                getString(R.string.playback_source_autoplay)
+
+                            !label.isNullOrBlank() -> label
+
+                            else -> mediaMetadata.albumTitle?.toString()
+                                ?.takeIf { it.isNotBlank() }
+                                ?: mediaMetadata.artist?.toString()
+                        }
+                    }.collectLatest { source ->
+                        if (sourceTextView.text?.toString() != source) {
                             sourceTextView.text = source
                         }
                     }

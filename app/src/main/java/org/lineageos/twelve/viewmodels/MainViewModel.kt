@@ -11,14 +11,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import org.lineageos.twelve.R
+import org.lineageos.twelve.ext.resources
 import org.lineageos.twelve.models.Error
 import org.lineageos.twelve.models.FlowResult
 import org.lineageos.twelve.models.FlowResult.Companion.asFlowResult
@@ -84,6 +86,10 @@ class MainViewModel(application: Application) : TwelveViewModel(application) {
     }
 
     suspend fun playAllAudios() = mediaRepository.audios().firstOrNull()?.map { audios ->
-        playAudio(audios.shuffled(), 0)
+        playAudio(
+            audios.shuffled(),
+            0,
+            resources.getString(R.string.playback_source_random),
+        )
     } ?: Result.Failure(Error.INVALID_RESPONSE)
 }

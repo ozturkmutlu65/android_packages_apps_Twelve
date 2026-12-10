@@ -363,4 +363,12 @@
     <string name="now_playing_play_pause">Play or pause</string>
     <string name="now_playing_next">Next</string>
     <string name="now_playing_repeat">Repeat</string>
+
+    <!-- Playback source, under "Now playing" -->
+    <string name="playback_source_album">Album · %1$s</string>
+    <string name="playback_source_playlist">Playlist · %1$s</string>
+    <string name="playback_source_genre">Genre · %1$s</string>
+    <string name="playback_source_search">Search · “%1$s”</string>
+    <string name="playback_source_random">Random songs</string>
+    <string name="playback_source_autoplay">Autoplay · similar songs</string>
 </resources>

@@ -39,6 +39,7 @@ import org.lineageos.twelve.ui.recyclerview.UniqueItemDiffCallback
 import org.lineageos.twelve.ui.views.ActivityTabView
 import org.lineageos.twelve.utils.PermissionsChecker
 import org.lineageos.twelve.utils.PermissionsUtils
+import org.lineageos.twelve.utils.PlaybackSource
 import org.lineageos.twelve.viewmodels.ActivityViewModel
 
 /**
@@ -78,7 +79,11 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
                             ArtistFragment.createBundle(mediaItem.uri)
                         )
 
-                        is Audio -> viewModel.playAudio(listOf(mediaItem), 0)
+                        is Audio -> viewModel.playAudio(
+                            listOf(mediaItem),
+                            0,
+                            source = item.title.getString(resources),
+                        )
 
                         is Genre -> findNavController().navigateSafe(
                             R.id.action_mainFragment_to_fragment_genre,
@@ -92,6 +97,9 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
                     }
                 }
                 view.setOnItemLongClickListener { mediaItem ->
+                    // If played from the bottom sheet, it comes from this section
+                    PlaybackSource.setPending(item.title.getString(resources))
+
                     findNavController().navigateSafe(
                         R.id.action_mainFragment_to_fragment_media_item_bottom_sheet_dialog,
                         MediaItemBottomSheetDialogFragment.createBundle(mediaItem.uri)

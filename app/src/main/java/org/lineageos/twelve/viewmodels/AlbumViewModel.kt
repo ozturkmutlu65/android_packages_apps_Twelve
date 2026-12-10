@@ -19,12 +19,14 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
+import org.lineageos.twelve.R
 import org.lineageos.twelve.ext.mediaItemFlow
 import org.lineageos.twelve.ext.resources
 import org.lineageos.twelve.models.Audio
 import org.lineageos.twelve.models.FlowResult
 import org.lineageos.twelve.models.FlowResult.Companion.asFlowResult
 import org.lineageos.twelve.models.FlowResult.Companion.foldLatest
+import org.lineageos.twelve.models.FlowResult.Companion.getOrNull
 import org.lineageos.twelve.models.UniqueItem
 import org.lineageos.twelve.utils.MimeUtils
 import kotlin.reflect.safeCast
@@ -172,14 +174,18 @@ class AlbumViewModel(application: Application) : TwelveViewModel(application) {
 
     fun playAlbum(startFrom: Audio? = null) {
         tracks.value.takeUnless { it.isEmpty() }?.let { audios ->
-            playAudio(audios, startFrom?.let { audios.indexOf(it) } ?: 0)
+            playAudio(audios, startFrom?.let { audios.indexOf(it) } ?: 0, albumSource())
         }
     }
 
     fun shufflePlayAlbum() {
         tracks.value.takeUnless { it.isEmpty() }?.let { audios ->
-            playAudio(audios.shuffled(), 0)
+            playAudio(audios.shuffled(), 0, albumSource())
         }
+    }
+
+    private fun albumSource() = album.value.getOrNull()?.first?.title?.let {
+        resources.getString(R.string.playback_source_album, it)
     }
 
     fun addToQueue() {

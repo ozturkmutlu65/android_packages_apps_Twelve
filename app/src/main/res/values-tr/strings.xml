@@ -253,4 +253,12 @@
     <string name="now_playing_play_pause">Çal veya duraklat</string>
     <string name="now_playing_next">Sonraki</string>
     <string name="now_playing_repeat">Tekrarla</string>
+
+    <!-- Playback source, under "Now playing" -->
+    <string name="playback_source_album">Albüm · %1$s</string>
+    <string name="playback_source_playlist">Çalma listesi · %1$s</string>
+    <string name="playback_source_genre">Tür · %1$s</string>
+    <string name="playback_source_search">Arama · “%1$s”</string>
+    <string name="playback_source_random">Rastgele şarkılar</string>
+    <string name="playback_source_autoplay">Otomatik · benzer şarkılar</string>
 </resources>

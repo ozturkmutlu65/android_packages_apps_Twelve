@@ -17,6 +17,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
+import org.lineageos.twelve.R
+import org.lineageos.twelve.ext.resources
 import org.lineageos.twelve.models.FlowResult
 import org.lineageos.twelve.models.FlowResult.Companion.asFlowResult
 import org.lineageos.twelve.models.FlowResult.Companion.foldLatest
@@ -76,7 +78,7 @@ class PlaylistViewModel(application: Application) : TwelveViewModel(application)
         playlist.value.getOrNull()?.second?.takeUnless {
             it.isEmpty()
         }?.let {
-            playAudio(it, position)
+            playAudio(it, position, playlistSource())
         }
     }
 
@@ -84,8 +86,12 @@ class PlaylistViewModel(application: Application) : TwelveViewModel(application)
         playlist.value.getOrNull()?.second?.takeUnless {
             it.isEmpty()
         }?.let {
-            playAudio(it.shuffled(), 0)
+            playAudio(it.shuffled(), 0, playlistSource())
         }
+    }
+
+    private fun playlistSource() = playlist.value.getOrNull()?.first?.name?.let {
+        resources.getString(R.string.playback_source_playlist, it)
     }
 
     fun addToQueue() {

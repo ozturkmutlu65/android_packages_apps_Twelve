@@ -29,6 +29,7 @@ import org.lineageos.twelve.ext.resources
 import org.lineageos.twelve.ext.shuffleModeEnabled
 import org.lineageos.twelve.ext.typedRepeatMode
 import org.lineageos.twelve.models.Audio
+import org.lineageos.twelve.utils.PlaybackSource
 import org.lineageos.twelve.models.RepeatMode
 import org.lineageos.twelve.services.PlaybackService
 
@@ -109,7 +110,12 @@ abstract class TwelveViewModel(application: Application) : AndroidViewModel(appl
             }
         }
 
-    fun playAudio(audios: List<Audio>, position: Int) {
+    /**
+     * @param source Where the playback was started from, shown under "Now playing"
+     */
+    fun playAudio(audios: List<Audio>, position: Int, source: String? = null) {
+        PlaybackSource.onPlaybackStarted(source)
+
         mediaController.value?.apply {
             // Initialize shuffle and repeat modes
             shuffleModeEnabled = sharedPreferences.shuffleModeEnabled

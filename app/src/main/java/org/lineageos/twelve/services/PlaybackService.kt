@@ -66,6 +66,7 @@ import org.lineageos.twelve.ext.stopPlaybackOnTaskRemoved
 import org.lineageos.twelve.ext.typedRepeatMode
 import org.lineageos.twelve.models.RepeatMode
 import org.lineageos.twelve.ui.widgets.NowPlayingAppWidgetProvider
+import org.lineageos.twelve.utils.PlaybackSource
 
 @OptIn(UnstableApi::class)
 class PlaybackService : MediaLibraryService() {
@@ -262,6 +263,7 @@ class PlaybackService : MediaLibraryService() {
 
             if (newItems.isNotEmpty()) {
                 Log.i(LOG_TAG, "Adding ${newItems.size} similar songs after $mediaId")
+                PlaybackSource.onAutoplayAdded(newItems.map { it.mediaId })
                 player.addMediaItems(newItems)
             }
         }

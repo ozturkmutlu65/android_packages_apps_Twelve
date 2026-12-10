@@ -41,6 +41,7 @@ import org.lineageos.twelve.models.Album
 import org.lineageos.twelve.models.Audio
 import org.lineageos.twelve.models.Error
 import org.lineageos.twelve.models.FlowResult
+import org.lineageos.twelve.models.FlowResult.Companion.getOrNull
 import org.lineageos.twelve.models.Playlist
 import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
 import org.lineageos.twelve.ui.recyclerview.UniqueItemDiffCallback
@@ -129,7 +130,13 @@ class GenreFragment : CollapsingToolbarLayoutFragment(R.layout.fragment_genre) {
         ) {
             override fun ViewHolder.onBindView(item: Audio) {
                 view.setOnClickListener {
-                    viewModel.playAudio(currentList, bindingAdapterPosition)
+                    viewModel.playAudio(
+                        currentList,
+                        bindingAdapterPosition,
+                        viewModel.genre.value.getOrNull()?.first?.name?.let {
+                            getString(R.string.playback_source_genre, it)
+                        },
+                    )
                 }
                 view.setOnLongClickListener {
                     findNavController().navigateSafe(

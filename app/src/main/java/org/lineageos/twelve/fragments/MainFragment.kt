@@ -63,6 +63,7 @@ import org.lineageos.twelve.models.areContentsTheSame
 import org.lineageos.twelve.models.areItemsTheSame
 import org.lineageos.twelve.ui.recyclerview.SimpleListAdapter
 import org.lineageos.twelve.ui.views.ListItem
+import org.lineageos.twelve.utils.PlaybackSource
 import org.lineageos.twelve.viewmodels.MainViewModel
 import java.time.LocalTime
 
@@ -136,6 +137,13 @@ class MainFragment : Fragment(R.layout.fragment_main) {
 
                     is Audio -> {
                         view.setOnClickListener {
+                            // Played from its bottom sheet: remember it came from the search
+                            PlaybackSource.setPending(
+                                searchView.text?.toString()?.takeIf { it.isNotBlank() }?.let {
+                                    getString(R.string.playback_source_search, it)
+                                }
+                            )
+
                             findNavController().navigateSafe(
                                 R.id.action_mainFragment_to_fragment_media_item_bottom_sheet_dialog,
                                 MediaItemBottomSheetDialogFragment.createBundle(item.uri)
