@@ -263,4 +263,5 @@
     <string name="playback_source_search">Arama · “%1$s”</string>
     <string name="playback_source_random">Rastgele şarkılar</string>
     <string name="playback_source_autoplay">Otomatik · benzer şarkılar</string>
+    <string name="playback_error_toast">“%1$s” çalınamadı: %2$s</string>
 </resources>

@@ -12,6 +12,7 @@ import android.media.audiofx.AudioEffect
 import android.os.Bundle
 import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
 import androidx.lifecycle.lifecycleScope
@@ -331,6 +332,19 @@ class PlaybackService : MediaLibraryService() {
 
             val isSourceError = error.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..
                     PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED
+
+            // Say why, logcat isn't always at hand
+            val reason = generateSequence(error as Throwable) { it.cause }
+                .mapNotNull { it.message?.takeIf { message -> message.isNotBlank() } }
+                .lastOrNull()
+                ?: error.errorCodeName
+            val title = player.currentMediaItem?.mediaMetadata?.title
+                ?: getString(R.string.unknown)
+            Toast.makeText(
+                this@PlaybackService,
+                getString(R.string.playback_error_toast, title, reason),
+                Toast.LENGTH_LONG,
+            ).show()
 
             if (isSourceError && player.hasNextMediaItem()) {
                 player.seekToNextMediaItem()

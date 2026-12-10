@@ -242,17 +242,21 @@ class YouTubeMusicClient(
         }?.let { return it }
 
         Log.i(LOG_TAG, "Resolving stream of $videoId")
+        failureReasons.remove(videoId)
 
         val stream = try {
-            pickAudioStream(fetchStreamExtractor(videoId))
+            pickAudioStream(fetchStreamExtractor(videoId), videoId)
         } catch (e: IOException) {
             Log.e(LOG_TAG, "Failed to fetch streams of $videoId", e)
+            failureReasons[videoId] = describe(e)
             null
         } catch (e: ExtractionException) {
             Log.e(LOG_TAG, "Failed to extract streams of $videoId", e)
+            failureReasons[videoId] = describe(e)
             null
         } catch (e: Exception) {
             Log.e(LOG_TAG, "Unexpected error while resolving $videoId", e)
+            failureReasons[videoId] = describe(e)
             null
         }
 
@@ -262,6 +266,18 @@ class YouTubeMusicClient(
         }
 
         return stream
+    }
+
+    /**
+     * Why the last resolution of [videoId] failed, for the error shown to the user.
+     */
+    fun failureReason(videoId: String): String? = failureReasons[videoId]
+
+    private val failureReasons = ConcurrentHashMap<String, String>()
+
+    private fun describe(e: Throwable) = buildString {
+        append(e::class.java.simpleName)
+        e.message?.takeIf { it.isNotBlank() }?.let { append(": ").append(it.take(200)) }
     }
 
     fun invalidateStream(videoId: String) {
@@ -276,7 +292,7 @@ class YouTubeMusicClient(
     /**
      * Pick the best progressive audio stream, preferring the original audio track and Opus.
      */
-    private fun pickAudioStream(extractor: StreamExtractor): Stream? {
+    private fun pickAudioStream(extractor: StreamExtractor, videoId: String? = null): Stream? {
         val allAudioStreams = try {
             extractor.audioStreams
         } catch (e: ExtractionException) {
@@ -299,12 +315,11 @@ class YouTubeMusicClient(
             )
             ?: muxedFallback(extractor)
             ?: run {
-                Log.w(
-                    LOG_TAG,
-                    "No progressive stream, got: " + allAudioStreams.joinToString {
-                        "${it.format}/${it.deliveryMethod}"
-                    }
-                )
+                val formats = allAudioStreams.joinToString {
+                    "${it.format}/${it.deliveryMethod}"
+                }
+                Log.w(LOG_TAG, "No progressive stream, got: $formats")
+                videoId?.let { failureReasons[it] = "No progressive stream ($formats)" }
                 return null
             }
 

@@ -373,4 +373,5 @@
     <string name="playback_source_search">Search · “%1$s”</string>
     <string name="playback_source_random">Random songs</string>
     <string name="playback_source_autoplay">Autoplay · similar songs</string>
+    <string name="playback_error_toast">Couldn\'t play “%1$s”: %2$s</string>
 </resources>

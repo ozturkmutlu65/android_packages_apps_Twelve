@@ -30,7 +30,9 @@ object YouTubeMusicStreamResolver : ResolvingDataSource.Resolver {
             ?: throw IOException("Invalid YouTube Music stream URI: $uri")
 
         val stream = YouTubeMusic.client.resolveStreamBlocking(videoId)
-            ?: throw IOException("No playable stream for $videoId")
+            ?: throw IOException(
+                YouTubeMusic.client.failureReason(videoId) ?: "No playable stream for $videoId"
+            )
 
         // Request googlevideo the way NewPipe does: POST with a tiny body, a request number and
         // the user agent of the client that got the URL
