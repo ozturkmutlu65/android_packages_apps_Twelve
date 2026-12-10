@@ -74,9 +74,11 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private val previousTrackMaterialButton by getViewProperty<MaterialButton>(R.id.previousTrackMaterialButton)
     private val progressSlider by getViewProperty<Slider>(R.id.progressSlider)
     private val queueMaterialButton by getViewProperty<MaterialButton>(R.id.queueMaterialButton)
+    private val repeatIndicatorView by getViewProperty<View>(R.id.repeatIndicatorView)
     private val repeatMaterialButton by getViewProperty<MaterialButton>(R.id.repeatMaterialButton)
     private val swipeDownDismissLayout by getViewProperty<SwipeDownDismissLayout>(R.id.swipeDownDismissLayout)
     private val sourceTextView by getViewProperty<TextView>(R.id.sourceTextView)
+    private val shuffleIndicatorView by getViewProperty<View>(R.id.shuffleIndicatorView)
     private val shuffleMaterialButton by getViewProperty<MaterialButton>(R.id.shuffleMaterialButton)
     private val statsMaterialButton by getViewProperty<MaterialButton>(R.id.statsMaterialButton)
 
@@ -477,13 +479,20 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         return ColorUtils.HSLToColor(hsl)
     }
 
+    /**
+     * On: cover color and a dot underneath. Off: plain white, slightly faded.
+     */
     private fun updateToggleButtons() {
-        shuffleMaterialButton.iconTint = ColorStateList.valueOf(
-            if (isShuffleEnabled) accentColor else INACTIVE_TOGGLE_COLOR
-        )
-        repeatMaterialButton.iconTint = ColorStateList.valueOf(
-            if (isRepeatEnabled) accentColor else INACTIVE_TOGGLE_COLOR
-        )
+        listOf(
+            Triple(shuffleMaterialButton, shuffleIndicatorView, isShuffleEnabled),
+            Triple(repeatMaterialButton, repeatIndicatorView, isRepeatEnabled),
+        ).forEach { (button, indicator, enabled) ->
+            button.iconTint = ColorStateList.valueOf(
+                if (enabled) accentColor else INACTIVE_TOGGLE_COLOR
+            )
+            indicator.backgroundTintList = ColorStateList.valueOf(accentColor)
+            indicator.visibility = if (enabled) View.VISIBLE else View.INVISIBLE
+        }
     }
 
     private fun averageColor(bitmap: Bitmap): Int? = runCatching {
