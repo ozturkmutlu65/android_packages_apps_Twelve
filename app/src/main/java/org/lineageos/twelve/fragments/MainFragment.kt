@@ -224,7 +224,14 @@ class MainFragment : Fragment(R.layout.fragment_main) {
             )
             val systemBarsInsets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars())
 
-            fun adjustInsets(insets: Insets) = Insets.of(
+            // Portrait: the content scrolls behind the floating navigation bar, so pages must
+            // keep room for it at the bottom, on top of the system bars
+            val floatingNavigationBarSpace = when (resources.configuration.isLandscape) {
+                true -> 0
+                false -> resources.getDimensionPixelSize(R.dimen.floating_navigation_bar_space)
+            }
+
+            fun adjustInsets(insets: Insets, bottomExtra: Int) = Insets.of(
                 when (!v.isRtl && resources.configuration.isLandscape) {
                     true -> 0
                     false -> insets.left
@@ -234,20 +241,23 @@ class MainFragment : Fragment(R.layout.fragment_main) {
                     true -> 0
                     false -> insets.right
                 },
-                when (resources.configuration.isLandscape) {
-                    true -> insets.bottom
-                    false -> 0
-                },
+                insets.bottom + bottomExtra,
             )
+
+            // Keep the random songs button right above the navigation bar
+            playRandomSongsButton.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = systemBarsInsets.bottom + floatingNavigationBarSpace +
+                        resources.getDimensionPixelSize(R.dimen.floating_navigation_bar_margin)
+            }
 
             WindowInsetsCompat.Builder(windowInsets)
                 .setInsets(
                     WindowInsetsCompat.Type.systemBars(),
-                    adjustInsets(systemBarsInsets),
+                    adjustInsets(systemBarsInsets, floatingNavigationBarSpace),
                 )
                 .setInsets(
                     WindowInsetsCompat.Type.displayCutout(),
-                    adjustInsets(displayCutoutInsets),
+                    adjustInsets(displayCutoutInsets, 0),
                 )
                 .build()
         }

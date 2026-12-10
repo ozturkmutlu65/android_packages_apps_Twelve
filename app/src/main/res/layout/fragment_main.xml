@@ -28,7 +28,7 @@
         android:id="@+id/contentCoordinatorLayout"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        app:layout_constraintBottom_toTopOf="@+id/navigationBarCard"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toBottomOf="@+id/appBarLayout">
@@ -45,7 +45,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
             android:layout_marginEnd="24dp"
-            android:layout_marginBottom="12dp"
+            android:layout_marginBottom="@dimen/floating_navigation_bar_space"
             android:text="@string/play_random_songs"
             android:textColor="?attr/colorOnTertiaryContainer"
             app:backgroundTint="?attr/colorTertiaryContainer"
@@ -63,8 +63,7 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_marginHorizontal="24dp"
-        android:layout_marginTop="8dp"
-        android:layout_marginBottom="12dp"
+        android:layout_marginBottom="@dimen/floating_navigation_bar_margin"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent">
@@ -73,7 +72,7 @@
             android:id="@+id/navigationBarView"
             style="@style/Widget.Twelve.FloatingNavigationBar"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="@dimen/floating_navigation_bar_height"
             app:menu="@menu/navigation_bar_view_fragment_main" />
 
     </com.google.android.material.card.MaterialCardView>

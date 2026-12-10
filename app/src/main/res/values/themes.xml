@@ -39,7 +39,11 @@
         <item name="android:background">@android:color/transparent</item>
         <item name="backgroundTint">@android:color/transparent</item>
         <item name="elevation">0dp</item>
+        <item name="android:minHeight">@dimen/floating_navigation_bar_height</item>
+        <item name="itemGravity">center</item>
         <item name="itemIconGravity">start</item>
+        <item name="itemPaddingBottom">0dp</item>
+        <item name="itemPaddingTop">0dp</item>
         <item name="labelVisibilityMode">selected</item>
     </style>
 

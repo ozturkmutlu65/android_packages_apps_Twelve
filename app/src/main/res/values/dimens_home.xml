@@ -4,7 +4,10 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
+    <dimen name="floating_navigation_bar_height">64dp</dimen>
     <dimen name="floating_navigation_bar_margin">12dp</dimen>
+    <!-- Room kept below scrolling content: bar height + its bottom margin + a gap -->
+    <dimen name="floating_navigation_bar_space">88dp</dimen>
     <dimen name="home_featured_card_width">300dp</dimen>
     <dimen name="home_featured_card_height">400dp</dimen>
     <dimen name="home_featured_card_radius">40dp</dimen>
