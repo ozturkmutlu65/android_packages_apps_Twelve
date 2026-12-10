@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Музика</string>
     <string name="app_permissions_toast">Потребителят не е дал позволения на приложението</string>
     <string name="visualizer_permissions_toast">Визуализаторът има нужда от позволение за записване на аудио</string>
     <string name="main_fragment_section_activity">Активност</string>

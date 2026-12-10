@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">音樂</string>
     <string name="app_permissions_toast">使用者未授予權限。</string>
     <string name="visualizer_permissions_toast">視覺效果器需要錄音權限。</string>
     <string name="main_fragment_section_search">搜尋</string>

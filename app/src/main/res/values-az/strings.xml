@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Musiqi</string>
     <string name="app_permissions_toast">İstifadəçi izinləri vermədi.</string>
     <string name="visualizer_permissions_toast">Vizuallaşdırıcı üçün səs yazma izni tələb olunur.</string>
     <string name="main_fragment_section_activity">Fəaliyyət</string>

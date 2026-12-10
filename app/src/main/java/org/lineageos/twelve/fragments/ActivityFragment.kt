@@ -59,6 +59,12 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
             UniqueItemDiffCallback(),
             ::ActivityTabView,
         ) {
+            // The first section is shown as big poster cards
+            override fun getItemViewType(position: Int) = when (position) {
+                0 -> VIEW_TYPE_FEATURED
+                else -> VIEW_TYPE_SECTION
+            }
+
             override fun ViewHolder.onBindView(item: ActivityTab) {
                 view.setOnItemClickListener { mediaItem ->
                     when (mediaItem) {
@@ -93,7 +99,7 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
                     true
                 }
 
-                view.setActivityTab(item)
+                view.setActivityTab(item, featured = itemViewType == VIEW_TYPE_FEATURED)
             }
         }
     }
@@ -170,5 +176,8 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
 
     companion object {
         private val LOG_TAG = ActivityFragment::class.simpleName!!
+
+        private const val VIEW_TYPE_SECTION = 0
+        private const val VIEW_TYPE_FEATURED = 1
     }
 }

@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Musik</string>
     <string name="app_permissions_toast">Izin tidak diberikan oleh pengguna</string>
     <string name="main_fragment_section_activity">Aktivitas</string>
     <string name="main_fragment_section_search">Telusuri</string>

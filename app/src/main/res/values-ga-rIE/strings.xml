@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Ceol</string>
     <string name="app_permissions_toast">Ceadanna nár bhronn an t-úsáideoir.</string>
     <string name="visualizer_permissions_toast">Teastaíonn cead taifeadta fuaime don léiritheoir.</string>
     <string name="main_fragment_section_activity">Gníomhaíocht</string>

@@ -89,4 +89,17 @@ enum class ProviderType(
         ),
         true,
     ),
+
+    /**
+     * YouTube Music, anonymous and read only. There's a single built-in provider, enabled from
+     * the settings.
+     *
+     * [Home page](https://music.youtube.com)
+     */
+    YOUTUBE_MUSIC(
+        R.string.provider_type_youtube_music,
+        R.drawable.ic_cloud,
+        listOf(),
+        false,
+    ),
 }

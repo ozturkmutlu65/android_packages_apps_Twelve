@@ -4,7 +4,7 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Music</string>
+    <string name="app_name" translatable="false">Müzik</string>
 
     <!-- Toast messages -->
     <string name="app_permissions_toast">Permissions not granted by the user.</string>
@@ -158,6 +158,7 @@
     <string name="provider_type_subsonic" translatable="false">Subsonic / OpenSubsonic / Navidrome</string>
     <string name="provider_type_jellyfin" translatable="false">Jellyfin</string>
     <string name="provider_type_ampache" translatable="false">Ampache</string>
+    <string name="provider_type_youtube_music" translatable="false">YouTube Music</string>
 
     <!-- Provider arguments -->
     <string name="provider_argument_server">Server</string>
@@ -331,4 +332,20 @@
     <string name="favorites_playlist">Favorites</string>
     <string name="add_to_favorites">Add to favorites</string>
     <string name="remove_from_favorites">Remove from favorites</string>
+
+    <!-- Online music -->
+    <string name="online_header">Online</string>
+    <string name="online_music">Online music</string>
+    <string name="online_music_summary">Show YouTube Music as a provider to stream songs that aren\'t on this device</string>
+    <string name="youtube_music_region">Region</string>
+    <string name="youtube_music_language">Language</string>
+
+    <!-- Home header -->
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_afternoon">Good afternoon</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_greeting_night">Good night</string>
+    <string name="home_mode_offline">Offline</string>
+    <string name="home_mode_online">Online</string>
+    <string name="home_mode_online_disabled">Turn on online music in the settings first</string>
 </resources>

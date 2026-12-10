@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Música</string>
     <string name="app_permissions_toast">Permisos no concedits per l\'usuari.</string>
     <string name="visualizer_permissions_toast">Cal el permís d\'enregistrament d\'àudio per al visualitzador.</string>
     <string name="main_fragment_section_activity">Activitat</string>

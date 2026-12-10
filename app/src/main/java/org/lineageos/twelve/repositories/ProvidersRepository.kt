@@ -29,7 +29,9 @@ import org.lineageos.twelve.datasources.JellyfinDataSource
 import org.lineageos.twelve.datasources.MediaStoreDataSource
 import org.lineageos.twelve.datasources.SubsonicDataSource
 import org.lineageos.twelve.ext.Bundle
+import org.lineageos.twelve.ext.ONLINE_MUSIC_KEY
 import org.lineageos.twelve.ext.SPLIT_LOCAL_DEVICES_KEY
+import org.lineageos.twelve.ext.onlineMusic
 import org.lineageos.twelve.ext.preferenceFlow
 import org.lineageos.twelve.ext.splitLocalDevices
 import org.lineageos.twelve.ext.storageVolumesFlow
@@ -159,12 +161,31 @@ class ProvidersRepository(
             }
         }
 
+    // YouTube Music
+    private val youTubeMusicProviders = sharedPreferences.preferenceFlow(
+        ONLINE_MUSIC_KEY,
+        getter = SharedPreferences::onlineMusic,
+    ).mapLatest { enabled ->
+        when (enabled) {
+            true -> listOf(
+                Provider(
+                    ProviderType.YOUTUBE_MUSIC,
+                    YOUTUBE_MUSIC_PROVIDER_ID,
+                    "YouTube Music",
+                ) to Bundle()
+            )
+
+            false -> listOf<Pair<Provider, Bundle>>()
+        }
+    }
+
     // All providers
     val allProvidersToArguments = combine(
         mediaStoreProviders,
         subsonicProviders,
         jellyfinProviders,
         ampacheProviders,
+        youTubeMusicProviders,
     ) { it ->
         buildList {
             it.forEach {
@@ -225,6 +246,8 @@ class ProvidersRepository(
     ) = when (providerType) {
         ProviderType.MEDIASTORE -> throw Exception("Cannot create MediaStore providers")
 
+        ProviderType.YOUTUBE_MUSIC -> throw Exception("Cannot create YouTube Music providers")
+
         ProviderType.SUBSONIC -> {
             val server = arguments.requireArgument(SubsonicDataSource.ARG_SERVER)
             val username = arguments.requireArgument(SubsonicDataSource.ARG_USERNAME)
@@ -279,6 +302,10 @@ class ProvidersRepository(
     ) {
         when (providerIdentifier.type) {
             ProviderType.MEDIASTORE -> throw Exception("Cannot update MediaStore providers")
+
+            ProviderType.YOUTUBE_MUSIC -> throw Exception(
+                "Cannot update YouTube Music providers"
+            )
 
             ProviderType.SUBSONIC -> {
                 val server = arguments.requireArgument(SubsonicDataSource.ARG_SERVER)
@@ -337,6 +364,10 @@ class ProvidersRepository(
         when (providerIdentifier.type) {
             ProviderType.MEDIASTORE -> throw Exception("Cannot delete MediaStore providers")
 
+            ProviderType.YOUTUBE_MUSIC -> throw Exception(
+                "Cannot delete YouTube Music providers"
+            )
+
             ProviderType.SUBSONIC -> database.getSubsonicProviderDao().delete(
                 providerIdentifier.typeId
             )
@@ -360,6 +391,11 @@ class ProvidersRepository(
     }
 
     companion object {
+        /**
+         * ID of the built-in YouTube Music provider.
+         */
+        const val YOUTUBE_MUSIC_PROVIDER_ID = 0L
+
         /**
          * @see MediaStore.getExternalVolumeNames
          */

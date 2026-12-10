@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">இசை</string>
     <string name="app_permissions_toast">பயனர் இசைவு இலது.</string>
     <string name="visualizer_permissions_toast">ஒளிவடிவிற்குக் கேட்கும் இசைவு தேவை.</string>
     <string name="main_fragment_section_activity">செயற்பாடு</string>

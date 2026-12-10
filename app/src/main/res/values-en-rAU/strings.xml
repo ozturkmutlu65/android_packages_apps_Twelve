@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Music</string>
     <string name="app_permissions_toast">Permissions not granted by the user.</string>
     <string name="visualizer_permissions_toast">Record audio permission is required for the visualiser.</string>
     <string name="main_fragment_section_activity">Activity</string>

@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">מוזיקה</string>
     <string name="app_permissions_toast">לא הוענקו הרשאות על ידי המשתמש.</string>
     <string name="visualizer_permissions_toast">נדרשת הרשאת הקלטת אודיו עבור המחשה חזותית.</string>
     <string name="main_fragment_section_activity">פעילות</string>

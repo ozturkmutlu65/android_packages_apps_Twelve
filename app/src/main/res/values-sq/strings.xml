@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Muzika</string>
     <string name="app_permissions_toast">Lejet nuk janë dhënë nga përdoruesi.</string>
     <string name="visualizer_permissions_toast">Kërkohet leja e regjistrimit të audios për vizualizuesin.</string>
     <string name="main_fragment_section_activity">Aktiviteti</string>

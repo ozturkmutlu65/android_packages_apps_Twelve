@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Zene</string>
     <string name="app_permissions_toast">A felhasználó nem adta meg a jogosultságot.</string>
     <string name="visualizer_permissions_toast">A vizualizációhoz hangfelvételi jogosultság szükséges.</string>
     <string name="main_fragment_section_activity">Tevékenység</string>

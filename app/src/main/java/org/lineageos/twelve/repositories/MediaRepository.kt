@@ -31,6 +31,7 @@ import org.lineageos.twelve.datasources.JellyfinDataSource
 import org.lineageos.twelve.datasources.MediaDataSource
 import org.lineageos.twelve.datasources.MediaStoreDataSource
 import org.lineageos.twelve.datasources.SubsonicDataSource
+import org.lineageos.twelve.datasources.YouTubeMusicDataSource
 import org.lineageos.twelve.ext.DEFAULT_PROVIDER_KEY
 import org.lineageos.twelve.ext.defaultProvider
 import org.lineageos.twelve.ext.preferenceFlow
@@ -109,6 +110,14 @@ class MediaRepository(
     )
 
     /**
+     * YouTube Music data source.
+     */
+    private val youTubeMusicDataSource = YouTubeMusicDataSource(
+        scope,
+        providersRepository,
+    )
+
+    /**
      * File data source.
      */
     private val fileDataSource = FileDataSource(
@@ -122,6 +131,7 @@ class MediaRepository(
             subsonicDataSource,
             jellyfinDataSource,
             ampacheDataSource,
+            youTubeMusicDataSource,
             fileDataSource,
         )
     ).asStateFlow()
@@ -372,6 +382,7 @@ class MediaRepository(
         ProviderType.SUBSONIC -> subsonicDataSource
         ProviderType.JELLYFIN -> jellyfinDataSource
         ProviderType.AMPACHE -> ampacheDataSource
+        ProviderType.YOUTUBE_MUSIC -> youTubeMusicDataSource
     }
 
     /**

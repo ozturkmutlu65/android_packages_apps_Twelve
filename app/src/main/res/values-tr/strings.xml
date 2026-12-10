@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Müzik</string>
     <string name="app_permissions_toast">Kullanıcı, izinleri vermedi.</string>
     <string name="visualizer_permissions_toast">Görselleştirici için ses kaydetme izni gereklidir.</string>
     <string name="main_fragment_section_activity">Etkinlik</string>
@@ -223,4 +222,20 @@
     <string name="favorites_playlist">Favoriler</string>
     <string name="add_to_favorites">Favorilere ekle</string>
     <string name="remove_from_favorites">Favorilerden kaldır</string>
+
+    <!-- Online music -->
+    <string name="online_header">Çevrim içi</string>
+    <string name="online_music">Çevrim içi müzik</string>
+    <string name="online_music_summary">Cihazda olmayan şarkıları dinlemek için YouTube Music\'i sağlayıcı olarak göster</string>
+    <string name="youtube_music_region">Bölge</string>
+    <string name="youtube_music_language">Dil</string>
+
+    <!-- Home header -->
+    <string name="home_greeting_morning">Günaydın</string>
+    <string name="home_greeting_afternoon">İyi günler</string>
+    <string name="home_greeting_evening">İyi akşamlar</string>
+    <string name="home_greeting_night">İyi geceler</string>
+    <string name="home_mode_offline">Çevrim dışı</string>
+    <string name="home_mode_online">Çevrim içi</string>
+    <string name="home_mode_online_disabled">Önce ayarlardan çevrim içi müziği aç</string>
 </resources>

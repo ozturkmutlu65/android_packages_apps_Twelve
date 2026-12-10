@@ -13,38 +13,14 @@
         android:id="@+id/appBarLayout"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:background="@android:color/transparent"
         android:fitsSystemWindows="true"
+        app:liftOnScroll="false"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="@+id/contentCoordinatorLayout"
         app:layout_constraintTop_toTopOf="parent">
 
-        <com.google.android.material.appbar.MaterialToolbar
-            android:id="@+id/toolbar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            tools:title="@string/app_name">
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/settingsMaterialButton"
-                style="?attr/materialIconButtonFilledTonalStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                android:layout_marginEnd="16dp"
-                android:contentDescription="@string/title_activity_settings"
-                android:tooltipText="@string/title_activity_settings"
-                app:icon="@drawable/ic_settings" />
-
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/providerMaterialButton"
-                style="?attr/materialButtonTonalStyle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_gravity="end"
-                tools:icon="@drawable/ic_shelves"
-                tools:text="Pixel 7 Pro" />
-
-        </com.google.android.material.appbar.MaterialToolbar>
+        <include layout="@layout/main_header" />
 
     </com.google.android.material.appbar.AppBarLayout>
 

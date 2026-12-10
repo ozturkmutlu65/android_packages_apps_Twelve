@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flatMapLatest
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.stateIn
 import org.lineageos.twelve.models.Error
 import org.lineageos.twelve.models.FlowResult
 import org.lineageos.twelve.models.FlowResult.Companion.asFlowResult
+import org.lineageos.twelve.models.ProviderType
 import org.lineageos.twelve.models.Result
 import org.lineageos.twelve.models.Result.Companion.map
 
@@ -34,6 +36,24 @@ class MainViewModel(application: Application) : TwelveViewModel(application) {
             SharingStarted.WhileSubscribed(),
             null,
         )
+
+    /**
+     * Switch between the local device (offline) and YouTube Music (online).
+     *
+     * @return false if there's no provider for the requested mode, e.g. online music is off
+     */
+    suspend fun setOnlineMode(online: Boolean): Boolean {
+        val provider = providersRepository.allProviders.first().firstOrNull {
+            when (online) {
+                true -> it.type == ProviderType.YOUTUBE_MUSIC
+                false -> it.type == ProviderType.MEDIASTORE
+            }
+        } ?: return false
+
+        mediaRepository.setNavigationProvider(provider.identifier)
+
+        return true
+    }
 
     private val searchQuery = MutableStateFlow("" to false)
 

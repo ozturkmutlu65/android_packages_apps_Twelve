@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: The LineageOS Project
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <dimen name="floating_navigation_bar_margin">12dp</dimen>
+    <dimen name="home_featured_card_width">300dp</dimen>
+    <dimen name="home_featured_card_height">400dp</dimen>
+    <dimen name="home_featured_card_radius">40dp</dimen>
+    <dimen name="home_featured_card_spacing">6dp</dimen>
+    <dimen name="home_section_item_radius">32dp</dimen>
+    <dimen name="home_section_item_size">168dp</dimen>
+    <dimen name="home_section_thumbnail_size">156dp</dimen>
+</resources>

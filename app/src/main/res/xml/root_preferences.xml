@@ -58,6 +58,19 @@
 
     <PreferenceCategory
         app:iconSpaceReserved="false"
+        app:title="@string/online_header">
+
+        <SwitchPreference
+            app:defaultValue="true"
+            app:iconSpaceReserved="false"
+            app:key="online_music"
+            app:summary="@string/online_music_summary"
+            app:title="@string/online_music" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        app:iconSpaceReserved="false"
         app:title="@string/experimental_header">
 
         <SwitchPreference

@@ -89,6 +89,12 @@ var SharedPreferences.defaultProvider: ProviderIdentifier?
         )
     }
 
+// Online prefs
+const val ONLINE_MUSIC_KEY = "online_music"
+private const val ONLINE_MUSIC_DEFAULT = true
+val SharedPreferences.onlineMusic: Boolean
+    get() = getBoolean(ONLINE_MUSIC_KEY, ONLINE_MUSIC_DEFAULT)
+
 // Experimental prefs
 const val SPLIT_LOCAL_DEVICES_KEY = "split_local_devices"
 private const val SPLIT_LOCAL_DEVICES_DEFAULT = false

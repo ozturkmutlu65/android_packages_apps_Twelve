@@ -4,7 +4,6 @@
      SPDX-License-Identifier: Apache-2.0
 -->
 <resources>
-    <string name="app_name">Music</string>
     <string name="app_permissions_toast">ڕێپێدانەکان لەلایەن بەکارهێنەرەوە نەدراون.</string>
     <string name="visualizer_permissions_toast">ڕێپێدانی تۆمارکردنی دەنگ پێویستە بۆ بینراوکار (Visualizer).</string>
     <string name="main_fragment_section_activity">چالاکی</string>
