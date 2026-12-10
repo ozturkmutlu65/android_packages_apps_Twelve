@@ -10,8 +10,10 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
@@ -100,7 +102,63 @@ class YouTubeMusicClient(
 
     suspend fun home() = browse(HOME_BROWSE_ID)
 
-    suspend fun charts() = browse(CHARTS_BROWSE_ID)
+    /**
+     * The home page and up to [maxContinuations] more pages of it. The first page only has a
+     * handful of shelves, the rest come as continuations.
+     */
+    suspend fun homePages(maxContinuations: Int = 4): Result<List<JsonElement>, Error> {
+        val first = when (val result = home()) {
+            is Result.Success -> result.data
+            is Result.Failure -> return Result.Failure(result.error)
+        }
+
+        val pages = mutableListOf(first)
+        var continuation = YouTubeMusicParser.continuation(first)
+
+        repeat(maxContinuations) {
+            val current = continuation ?: return@repeat
+            val page = browseContinuation(current).let {
+                (it as? Result.Success)?.data
+            } ?: return@repeat
+
+            pages.add(page)
+            continuation = YouTubeMusicParser.continuation(page)
+        }
+
+        return Result.Success(pages)
+    }
+
+    /**
+     * Charts of [region]: top songs, top videos, top artists, trending.
+     */
+    suspend fun charts() = request(
+        InnerTubeClient.WEB_REMIX,
+        "browse",
+    ) {
+        put("browseId", CHARTS_BROWSE_ID)
+        putJsonObject("formData") {
+            put("selectedValues", JsonArray(listOf(JsonPrimitive(region))))
+        }
+    }
+
+    suspend fun newReleases() = browse(NEW_RELEASES_BROWSE_ID)
+
+    private suspend fun browseContinuation(
+        continuation: YouTubeMusicParser.Continuation,
+    ) = when (continuation.legacy) {
+        true -> request(
+            InnerTubeClient.WEB_REMIX,
+            "browse",
+            "&ctoken=${continuation.token}&continuation=${continuation.token}&type=next",
+        ) {}
+
+        false -> request(
+            InnerTubeClient.WEB_REMIX,
+            "browse",
+        ) {
+            put("continuation", continuation.token)
+        }
+    }
 
     suspend fun browse(browseId: String) = request(
         InnerTubeClient.WEB_REMIX,
@@ -231,6 +289,7 @@ class YouTubeMusicClient(
     private suspend fun request(
         client: InnerTubeClient,
         endpoint: String,
+        extraQuery: String = "",
         body: kotlinx.serialization.json.JsonObjectBuilder.() -> Unit,
     ): Result<JsonElement, Error> = withContext(Dispatchers.IO) {
         val json = buildJsonObject {
@@ -239,7 +298,7 @@ class YouTubeMusicClient(
         }
 
         try {
-            val response = okHttpClient.newCall(buildRequest(client, endpoint, json))
+            val response = okHttpClient.newCall(buildRequest(client, endpoint, json, extraQuery))
                 .executeAsync()
 
             response.use {
@@ -273,8 +332,9 @@ class YouTubeMusicClient(
         client: InnerTubeClient,
         endpoint: String,
         json: JsonObject,
+        extraQuery: String = "",
     ) = Request.Builder()
-        .url("${client.baseUrl}$endpoint?prettyPrint=false")
+        .url("${client.baseUrl}$endpoint?prettyPrint=false$extraQuery")
         .post(json.toString().toRequestBody(JSON_MEDIA_TYPE))
         .header("User-Agent", client.userAgent)
         .header("X-YouTube-Client-Name", client.clientId.toString())
@@ -343,6 +403,7 @@ class YouTubeMusicClient(
 
         private const val HOME_BROWSE_ID = "FEmusic_home"
         private const val CHARTS_BROWSE_ID = "FEmusic_charts"
+        private const val NEW_RELEASES_BROWSE_ID = "FEmusic_new_releases"
 
         private const val STREAM_EXPIRY_MARGIN_MS = 10 * 60 * 1000L
         private const val DEFAULT_STREAM_LIFETIME_MS = 5 * 60 * 60 * 1000L

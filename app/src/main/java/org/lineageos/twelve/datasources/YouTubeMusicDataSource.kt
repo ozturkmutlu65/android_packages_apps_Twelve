@@ -19,6 +19,7 @@ import org.lineageos.twelve.datasources.youtubemusic.YouTubeMusicClient.SearchFi
 import org.lineageos.twelve.datasources.youtubemusic.YouTubeMusicParser
 import org.lineageos.twelve.datasources.youtubemusic.YtmHeader
 import org.lineageos.twelve.datasources.youtubemusic.YtmItem
+import org.lineageos.twelve.datasources.youtubemusic.YtmShelf
 import org.lineageos.twelve.models.ActivityTab
 import org.lineageos.twelve.models.Album
 import org.lineageos.twelve.models.Artist
@@ -106,21 +107,83 @@ class YouTubeMusicDataSource(
     override fun activity(
         providerIdentifier: ProviderIdentifier,
     ) = providersManager.mapWithInstanceOf(providerIdentifier) {
-        val home = client.home().map { YouTubeMusicParser.parseShelves(it) }
-        val shelves = home.getOrNull()?.takeIf { it.isNotEmpty() }
-            ?: client.charts().map { YouTubeMusicParser.parseShelves(it) }.getOrNull()
+        coroutineScope {
+            val homeDeferred = async {
+                client.homePages().getOrNull()?.flatMap { YouTubeMusicParser.parseShelves(it) }
+            }
+            val chartsDeferred = async {
+                client.charts().getOrNull()?.let { YouTubeMusicParser.parseShelves(it) }
+            }
+            val newReleasesDeferred = async {
+                client.newReleases().getOrNull()?.let { YouTubeMusicParser.parseShelves(it) }
+            }
 
-        shelves?.let {
-            Result.Success(
-                it.mapIndexed { index, shelf ->
-                    ActivityTab(
-                        "youtube_music_${shelf.title ?: index}",
-                        LocalizedString.StringLocalizedString(shelf.title.orEmpty()),
-                        shelf.items.map { item -> item.toMediaItem() },
-                    )
-                }
-            )
-        } ?: Result.Failure(Error.IO)
+            val home = homeDeferred.await().orEmpty()
+            val charts = chartsDeferred.await().orEmpty()
+            val newReleases = newReleasesDeferred.await().orEmpty()
+
+            val hits = hitSongs(client, charts)
+
+            val shelves = buildList {
+                hits?.let { add(it) }
+                addAll(home)
+                addAll(charts)
+                addAll(newReleases)
+            }
+                .filter { it.items.isNotEmpty() }
+                .distinctBy { it.title ?: it.items.first().id }
+
+            when (shelves.isEmpty()) {
+                true -> Result.Failure(Error.IO)
+                false -> Result.Success(
+                    shelves.mapIndexed { index, shelf ->
+                        ActivityTab(
+                            "youtube_music_${shelf.title ?: index}",
+                            when (shelf === hits) {
+                                true -> LocalizedString.StringResIdLocalizedString(
+                                    R.string.youtube_music_hits
+                                )
+
+                                false -> LocalizedString.StringLocalizedString(
+                                    shelf.title.orEmpty()
+                                )
+                            },
+                            shelf.items.distinctBy { it.kind to it.id }
+                                .map { item -> item.toMediaItem() },
+                        )
+                    }
+                )
+            }
+        }
+    }
+
+    /**
+     * The current hit songs of the region. Charts either list them directly or link to a
+     * "Top songs" playlist, in which case its songs are loaded.
+     */
+    private suspend fun hitSongs(
+        client: YouTubeMusicClient,
+        charts: List<YtmShelf>,
+    ): YtmShelf? {
+        charts.firstOrNull { shelf ->
+            shelf.items.count { it.kind == YtmItem.Kind.SONG } >= MIN_HIT_SONGS
+        }?.let { shelf ->
+            return YtmShelf(shelf.title, shelf.items.filter { it.kind == YtmItem.Kind.SONG })
+        }
+
+        val playlist = charts.firstNotNullOfOrNull { shelf ->
+            shelf.items.firstOrNull { it.kind == YtmItem.Kind.PLAYLIST }
+        } ?: return null
+
+        val songs = client.browse(playlist.id).getOrNull()
+            ?.let { YouTubeMusicParser.parseAllItems(it) }
+            ?.filter { it.kind == YtmItem.Kind.SONG }
+            ?.distinctBy { it.id }
+            ?.take(MAX_HIT_SONGS)
+            ?.takeIf { it.size >= MIN_HIT_SONGS }
+            ?: return null
+
+        return YtmShelf(playlist.title, songs)
     }
 
     // There's no "whole library" on an anonymous account, so lists are empty, except for audios
@@ -144,8 +207,13 @@ class YouTubeMusicDataSource(
         providerIdentifier: ProviderIdentifier,
         sortingRule: SortingRule,
     ) = providersManager.mapWithInstanceOf(providerIdentifier) {
+        val charts = client.charts().getOrNull()
+            ?.let { YouTubeMusicParser.parseShelves(it) }
+            .orEmpty()
+        val hits = hitSongs(client, charts)?.items.orEmpty()
+
         client.home().map { response ->
-            YouTubeMusicParser.parseAllItems(response)
+            (hits + YouTubeMusicParser.parseAllItems(response))
                 .filter { it.kind == YtmItem.Kind.SONG }
                 .distinctBy { it.id }
                 .map { it.toAudio() }
@@ -431,6 +499,9 @@ class YouTubeMusicDataSource(
         private const val MAX_SEARCH_ARTISTS = 3
         private const val MAX_SEARCH_ALBUMS = 10
         private const val MAX_SEARCH_PLAYLISTS = 10
+
+        private const val MIN_HIT_SONGS = 5
+        private const val MAX_HIT_SONGS = 50
 
         private fun baseUri() = Uri.Builder().scheme(SCHEME).authority(AUTHORITY)
 

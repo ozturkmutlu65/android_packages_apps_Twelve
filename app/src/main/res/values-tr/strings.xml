@@ -228,6 +228,7 @@
     <string name="online_music">Çevrim içi müzik</string>
     <string name="online_music_summary">Cihazda olmayan şarkıları dinlemek için YouTube Music\'i sağlayıcı olarak göster</string>
     <string name="youtube_music_region">Bölge</string>
+    <string name="youtube_music_hits">Şu an hit olan şarkılar</string>
     <string name="youtube_music_language">Dil</string>
 
     <!-- Home header -->

@@ -120,6 +120,38 @@ object YouTubeMusicParser {
     }
 
     /**
+     * A token to load the next page of a list.
+     *
+     * @param legacy Whether it goes in the URL (ctoken) rather than in the request body
+     */
+    data class Continuation(val token: String, val legacy: Boolean)
+
+    /**
+     * The continuation of the page's main list, if there's more to load.
+     */
+    fun continuation(root: JsonElement): Continuation? {
+        val list = findFirstObject(root, "sectionListRenderer")
+            ?: findFirstObject(root, "sectionListContinuation")
+            ?: return null
+
+        // Old style: sectionListRenderer.continuations[].nextContinuationData.continuation
+        (list["continuations"] as? JsonArray)
+            ?.firstNotNullOfOrNull {
+                (it as? JsonObject)?.obj("nextContinuationData")?.str("continuation")
+            }
+            ?.let { return Continuation(it, true) }
+
+        // New style: last item is a continuationItemRenderer with a continuationCommand
+        return (list["contents"] as? JsonArray)
+            ?.lastOrNull()
+            ?.let { it as? JsonObject }
+            ?.obj("continuationItemRenderer")
+            ?.let { findFirstObject(it, "continuationCommand") }
+            ?.str("token")
+            ?.let { Continuation(it, false) }
+    }
+
+    /**
      * Visitor data, which should be sent back on following requests.
      */
     fun visitorData(root: JsonElement) = root.obj("responseContext")
