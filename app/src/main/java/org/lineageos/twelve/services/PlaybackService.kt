@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.res.Resources
 import android.media.audiofx.AudioEffect
 import android.os.Bundle
+import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.OptIn
 import androidx.core.net.toUri
@@ -211,7 +212,9 @@ class PlaybackService : MediaLibraryService() {
      * Like YouTube Music and Spotify: when an online song is playing and the queue is about to
      * end, append songs similar to it so the music never stops.
      */
-    private var autoplaySeedMediaId: String? = null
+    private var autoplayRequestMediaId: String? = null
+    private var autoplayFailedMediaId: String? = null
+    private var autoplayFailedAtMs = 0L
 
     private val autoplaySimilarListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -262,10 +265,21 @@ class PlaybackService : MediaLibraryService() {
         }
 
         val remaining = player.mediaItemCount - player.currentMediaItemIndex - 1
-        if (remaining >= AUTOPLAY_MIN_REMAINING || autoplaySeedMediaId == mediaId) {
+        if (remaining >= AUTOPLAY_MIN_REMAINING ||
+            PlaybackSource.isAutoplaySeedUsed(mediaId) ||
+            autoplayRequestMediaId == mediaId
+        ) {
             return
         }
-        autoplaySeedMediaId = mediaId
+
+        // After a failure, wait a bit before asking again for the same song
+        val now = SystemClock.elapsedRealtime()
+        if (autoplayFailedMediaId == mediaId && now - autoplayFailedAtMs < AUTOPLAY_RETRY_MS) {
+            return
+        }
+
+        autoplayRequestMediaId = mediaId
+        Log.i(LOG_TAG, "Getting similar songs for $mediaId")
 
         lifecycleScope.launch {
             val related = withContext(Dispatchers.IO) {
@@ -274,6 +288,17 @@ class PlaybackService : MediaLibraryService() {
                     .getOrNull()
                     .orEmpty()
             }
+
+            autoplayRequestMediaId = null
+
+            if (related.isEmpty()) {
+                Log.w(LOG_TAG, "No similar songs for $mediaId, will retry later")
+                autoplayFailedMediaId = mediaId
+                autoplayFailedAtMs = SystemClock.elapsedRealtime()
+                return@launch
+            }
+
+            PlaybackSource.markAutoplaySeedUsed(mediaId)
 
             val queued = (0 until player.mediaItemCount)
                 .map { player.getMediaItemAt(it).mediaId }
@@ -839,6 +864,8 @@ class PlaybackService : MediaLibraryService() {
         private const val AUTOPLAY_MIN_REMAINING = 2
 
         private const val AUTOPLAY_BATCH_SIZE = 20
+
+        private const val AUTOPLAY_RETRY_MS = 30_000L
 
         /**
          * Toggles play/pause. On play request and empty queue, resumption playlist will be loaded.

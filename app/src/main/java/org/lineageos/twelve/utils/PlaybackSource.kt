@@ -43,7 +43,22 @@ object PlaybackSource {
         pending = null
         synchronized(autoplayLock) {
             _autoplayMediaIds.value = setOf()
+            autoplaySeeds.clear()
         }
+    }
+
+    /**
+     * Songs similar songs were already added for, in the current queue. Starting a new queue
+     * clears it, so playing the same song again gets its similar songs again.
+     */
+    private val autoplaySeeds = mutableSetOf<String>()
+
+    fun isAutoplaySeedUsed(mediaId: String) = synchronized(autoplayLock) {
+        mediaId in autoplaySeeds
+    }
+
+    fun markAutoplaySeedUsed(mediaId: String) = synchronized(autoplayLock) {
+        autoplaySeeds.add(mediaId)
     }
 
     fun onAutoplayAdded(mediaIds: Collection<String>) {

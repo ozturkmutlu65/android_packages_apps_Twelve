@@ -6,6 +6,7 @@
 package org.lineageos.twelve.datasources
 
 import android.net.Uri
+import android.os.SystemClock
 import android.util.Log
 import android.util.LruCache
 import androidx.core.net.toUri
@@ -122,14 +123,35 @@ class YouTubeMusicDataSource(
     @OptIn(ExperimentalCoroutinesApi::class)
     override fun activity(
         providerIdentifier: ProviderIdentifier,
-    ) = activityRefreshTrigger.flatMapLatest {
-        loadActivity(providerIdentifier)
+    ) = activityRefreshTrigger.flatMapLatest { trigger ->
+        loadActivity(providerIdentifier, trigger)
     }
+
+    /**
+     * The last home page, reused when coming back to it shortly after: building it takes a
+     * dozen requests, and too many of them get the anonymous session rate limited.
+     */
+    private data class CachedActivity(
+        val key: Pair<Int, String?>,
+        val atMs: Long,
+        val tabs: List<ActivityTab>,
+    )
+
+    @Volatile
+    private var cachedActivity: CachedActivity? = null
 
     private fun loadActivity(
         providerIdentifier: ProviderIdentifier,
+        trigger: Int,
     ) = providersManager.mapWithInstanceOf(providerIdentifier) {
-        coroutineScope {
+        // A new refresh or a new song played since gives a new page
+        val key = trigger to OnlineHistory.recent().firstOrNull()?.videoId
+        val now = SystemClock.elapsedRealtime()
+        cachedActivity?.takeIf { it.key == key && now - it.atMs < ACTIVITY_CACHE_MS }?.let {
+            return@mapWithInstanceOf Result.Success(it.tabs)
+        }
+
+        val result: Result<List<ActivityTab>, Error> = coroutineScope {
             // "For you": songs like the last ones played, and the last ones played
             val history = OnlineHistory.recent()
             val seeds = history.distinctBy { it.artistName ?: it.videoId }.take(FOR_YOU_SEEDS)
@@ -222,6 +244,12 @@ class YouTubeMusicDataSource(
                 )
             }
         }
+
+        if (result is Result.Success) {
+            cachedActivity = CachedActivity(key, now, result.data)
+        }
+
+        result
     }
 
     /**
@@ -518,12 +546,19 @@ class YouTubeMusicDataSource(
         }
         val videoId = audioUri.lastPathSegment ?: return listOf()
 
-        return YouTubeMusic.client.radio(videoId).getOrNull()
-            ?.let { YouTubeMusicParser.parseQueue(it) }
-            ?.filter { it.id != videoId }
-            ?.distinctBy { it.id }
-            ?.map { it.toAudio() }
-            .orEmpty()
+        val response = when (val result = YouTubeMusic.client.radio(videoId)) {
+            is Result.Success -> result.data
+            is Result.Failure -> {
+                Log.w(LOG_TAG, "Radio of $videoId failed: ${result.error}")
+                return listOf()
+            }
+        }
+
+        return YouTubeMusicParser.parseQueue(response)
+            .also { Log.i(LOG_TAG, "Radio of $videoId has ${it.size} songs") }
+            .filter { it.id != videoId }
+            .distinctBy { it.id }
+            .map { it.toAudio() }
     }
 
     private suspend fun searchItems(
@@ -605,6 +640,8 @@ class YouTubeMusicDataSource(
         private const val MAX_SEARCH_ARTISTS = 3
         private const val MAX_SEARCH_ALBUMS = 10
         private const val MAX_SEARCH_PLAYLISTS = 10
+
+        private const val ACTIVITY_CACHE_MS = 15 * 60 * 1000L
 
         private const val FOR_YOU_SEEDS = 3
         private const val MAX_SIMILAR_SONGS = 25
