@@ -3,11 +3,24 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.kapt)
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.lineageos.generatebp)
+}
+
+/**
+ * Release signing. Put a keystore.properties file next to settings.gradle.kts (it's not
+ * committed) with storeFile, storePassword, keyAlias and keyPassword. Without it, release
+ * builds come out unsigned.
+ */
+val keystoreProperties = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.exists() }?.inputStream()?.use {
+        load(it)
+    }
 }
 
 android {
@@ -22,8 +35,22 @@ android {
         versionName = "1.0"
     }
 
+    signingConfigs {
+        if (keystoreProperties.isNotEmpty()) {
+            create("release") {
+                storeFile = rootProject.file(keystoreProperties.getProperty("storeFile"))
+                storePassword = keystoreProperties.getProperty("storePassword")
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+
+
             // Enables code shrinking, obfuscation, and optimization.
             isMinifyEnabled = true
 
