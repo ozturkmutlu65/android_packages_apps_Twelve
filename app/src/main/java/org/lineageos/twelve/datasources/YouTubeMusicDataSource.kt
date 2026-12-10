@@ -10,10 +10,15 @@ import android.util.Log
 import android.util.LruCache
 import androidx.core.net.toUri
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.update
 import org.lineageos.twelve.R
+import org.lineageos.twelve.datasources.youtubemusic.OnlineHistory
 import org.lineageos.twelve.datasources.youtubemusic.YouTubeMusic
 import org.lineageos.twelve.datasources.youtubemusic.YouTubeMusicClient
 import org.lineageos.twelve.datasources.youtubemusic.YouTubeMusicClient.SearchFilter
@@ -105,10 +110,33 @@ class YouTubeMusicDataSource(
 
     override fun providerOf(mediaItemUri: Uri) = providersManager.providerOf(mediaItemUri)
 
+    /**
+     * Bumped to load the home page again (pull to refresh).
+     */
+    private val activityRefreshTrigger = MutableStateFlow(0)
+
+    fun refreshActivity() {
+        activityRefreshTrigger.update { it + 1 }
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun activity(
+        providerIdentifier: ProviderIdentifier,
+    ) = activityRefreshTrigger.flatMapLatest {
+        loadActivity(providerIdentifier)
+    }
+
+    private fun loadActivity(
         providerIdentifier: ProviderIdentifier,
     ) = providersManager.mapWithInstanceOf(providerIdentifier) {
         coroutineScope {
+            // "For you": songs like the last ones played, and the last ones played
+            val history = OnlineHistory.recent()
+            val seeds = history.distinctBy { it.artistName ?: it.videoId }.take(FOR_YOU_SEEDS)
+            val forYouDeferred = seeds.map { seed ->
+                async { similarShelf(client, seed) }
+            }
+
             val homeDeferred = async {
                 client.homePages().getOrNull()?.flatMap { YouTubeMusicParser.parseShelves(it) }
             }
@@ -124,28 +152,66 @@ class YouTubeMusicDataSource(
             val newReleases = newReleasesDeferred.await().orEmpty()
 
             val hits = hitSongs(client, charts)
+            val forYou = forYouDeferred.mapNotNull { it.await() }
+            val recentlyPlayed = history.takeIf { it.size >= MIN_RECENTLY_PLAYED }?.let {
+                YtmShelf(
+                    null,
+                    it.map { entry ->
+                        YtmItem(
+                            kind = YtmItem.Kind.SONG,
+                            id = entry.videoId,
+                            title = entry.title,
+                            artistName = entry.artistName,
+                            albumTitle = entry.albumTitle,
+                            durationMs = entry.durationMs,
+                            thumbnailUrl = entry.thumbnailUrl,
+                        )
+                    }
+                )
+            }
 
+            // Keys for de-duplication: personal shelves must not clash with YouTube's titles
+            val shelfTitles = buildMap<YtmShelf, String> {
+                hits?.let { put(it, "hits") }
+                recentlyPlayed?.let { put(it, "recently_played") }
+                forYou.forEachIndexed { index, shelf -> put(shelf, "for_you_$index") }
+            }
+
+            // Personal sections first, the most recent one as big cards
             val shelves = buildList {
+                forYou.firstOrNull()?.let { add(it) }
                 hits?.let { add(it) }
+                recentlyPlayed?.let { add(it) }
+                addAll(forYou.drop(1))
                 addAll(home)
                 addAll(charts)
                 addAll(newReleases)
             }
                 .filter { it.items.isNotEmpty() }
-                .distinctBy { it.title ?: it.items.first().id }
+                .distinctBy { shelfTitles[it] ?: it.title ?: it.items.first().id }
 
             when (shelves.isEmpty()) {
                 true -> Result.Failure(Error.IO)
                 false -> Result.Success(
                     shelves.mapIndexed { index, shelf ->
                         ActivityTab(
-                            "youtube_music_${shelf.title ?: index}",
-                            when (shelf === hits) {
-                                true -> LocalizedString.StringResIdLocalizedString(
+                            "youtube_music_${shelfTitles[shelf] ?: shelf.title ?: index}",
+                            when {
+                                shelf === hits -> LocalizedString.StringResIdLocalizedString(
                                     R.string.youtube_music_hits
                                 )
 
-                                false -> LocalizedString.StringLocalizedString(
+                                shelf === recentlyPlayed ->
+                                    LocalizedString.StringResIdLocalizedString(
+                                        R.string.youtube_music_recently_played
+                                    )
+
+                                shelf in forYou -> LocalizedString.StringResIdLocalizedString(
+                                    R.string.youtube_music_similar_to,
+                                    listOf(shelf.title.orEmpty()),
+                                )
+
+                                else -> LocalizedString.StringLocalizedString(
                                     shelf.title.orEmpty()
                                 )
                             },
@@ -156,6 +222,24 @@ class YouTubeMusicDataSource(
                 )
             }
         }
+    }
+
+    /**
+     * Songs like [seed], from YouTube Music's radio of it. The shelf title is the seed's title.
+     */
+    private suspend fun similarShelf(
+        client: YouTubeMusicClient,
+        seed: OnlineHistory.Entry,
+    ): YtmShelf? {
+        val songs = client.radio(seed.videoId).getOrNull()
+            ?.let { YouTubeMusicParser.parseQueue(it) }
+            ?.filter { it.id != seed.videoId }
+            ?.distinctBy { it.id }
+            ?.take(MAX_SIMILAR_SONGS)
+            ?.takeIf { it.isNotEmpty() }
+            ?: return null
+
+        return YtmShelf(seed.title ?: seed.artistName, songs)
     }
 
     /**
@@ -521,6 +605,10 @@ class YouTubeMusicDataSource(
         private const val MAX_SEARCH_ARTISTS = 3
         private const val MAX_SEARCH_ALBUMS = 10
         private const val MAX_SEARCH_PLAYLISTS = 10
+
+        private const val FOR_YOU_SEEDS = 3
+        private const val MAX_SIMILAR_SONGS = 25
+        private const val MIN_RECENTLY_PLAYED = 3
 
         private const val MIN_HIT_SONGS = 5
         private const val MAX_HIT_SONGS = 50

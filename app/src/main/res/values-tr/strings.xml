@@ -231,6 +231,8 @@
     <string name="autoplay_similar_summary">Sıra bitmek üzereyken çalan şarkıya benzer şarkılar eklenir, YouTube Music\'teki gibi</string>
     <string name="youtube_music_region">Bölge</string>
     <string name="youtube_music_hits">Şu an hit olan şarkılar</string>
+    <string name="youtube_music_recently_played">Son çalınanlar</string>
+    <string name="youtube_music_similar_to">%1$s benzeri</string>
     <string name="youtube_music_language">Dil</string>
 
     <!-- Home header -->

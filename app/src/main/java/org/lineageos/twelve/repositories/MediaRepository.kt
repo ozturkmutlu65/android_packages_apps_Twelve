@@ -362,6 +362,20 @@ class MediaRepository(
         }
 
     /**
+     * Load the online home page again.
+     *
+     * @return Whether anything is reloaded: local home pages update by themselves
+     */
+    fun refreshActivity() = when (navigationProvider.replayCache.firstOrNull()?.type) {
+        ProviderType.YOUTUBE_MUSIC -> {
+            youTubeMusicDataSource.refreshActivity()
+            true
+        }
+
+        else -> false
+    }
+
+    /**
      * Songs similar to the given one, used to keep the queue going. Only online songs have some.
      */
     suspend fun related(audioUri: Uri) = youTubeMusicDataSource.related(audioUri)

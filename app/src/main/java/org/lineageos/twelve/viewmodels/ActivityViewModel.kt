@@ -23,4 +23,6 @@ class ActivityViewModel(application: Application) : TwelveViewModel(application)
             SharingStarted.WhileSubscribed(),
             FlowResult.Loading,
         )
+
+    fun refresh() = mediaRepository.refreshActivity()
 }

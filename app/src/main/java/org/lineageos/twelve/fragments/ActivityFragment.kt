@@ -19,9 +19,15 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.RecyclerView
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.lineageos.twelve.R
 import org.lineageos.twelve.ext.getViewProperty
 import org.lineageos.twelve.ext.navigateSafe
@@ -49,10 +55,13 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
     // View models
     private val viewModel by viewModels<ActivityViewModel>()
 
+    private var refreshJob: Job? = null
+
     // Views
     private val linearProgressIndicator by getViewProperty<LinearProgressIndicator>(R.id.linearProgressIndicator)
     private val noElementsLinearLayout by getViewProperty<LinearLayout>(R.id.noElementsLinearLayout)
     private val recyclerView by getViewProperty<RecyclerView>(R.id.recyclerView)
+    private val swipeRefreshLayout by getViewProperty<SwipeRefreshLayout>(R.id.swipeRefreshLayout)
 
     // RecyclerView
     private val adapter by lazy {
@@ -138,6 +147,33 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
 
         recyclerView.adapter = adapter
 
+        // Pull to refresh
+        swipeRefreshLayout.setColorSchemeColors(
+            MaterialColors.getColor(view, androidx.appcompat.R.attr.colorPrimary)
+        )
+        swipeRefreshLayout.setProgressBackgroundColorSchemeColor(
+            MaterialColors.getColor(
+                view,
+                com.google.android.material.R.attr.colorSurfaceContainerHigh,
+            )
+        )
+        swipeRefreshLayout.setOnRefreshListener {
+            if (!viewModel.refresh()) {
+                // Local pages are always up to date
+                swipeRefreshLayout.isRefreshing = false
+                return@setOnRefreshListener
+            }
+
+            // Stop when the new page arrives, or give up after a while
+            refreshJob?.cancel()
+            refreshJob = viewLifecycleOwner.lifecycleScope.launch {
+                withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
+                    viewModel.activity.drop(1).first { it !is FlowResult.Loading }
+                }
+                swipeRefreshLayout.isRefreshing = false
+            }
+        }
+
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 permissionsChecker.withPermissionsGranted {
@@ -148,6 +184,8 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
     }
 
     override fun onDestroyView() {
+        refreshJob?.cancel()
+        refreshJob = null
         recyclerView.adapter = null
 
         super.onDestroyView()
@@ -184,6 +222,8 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
 
     companion object {
         private val LOG_TAG = ActivityFragment::class.simpleName!!
+
+        private const val REFRESH_TIMEOUT_MS = 30_000L
 
         private const val VIEW_TYPE_SECTION = 0
         private const val VIEW_TYPE_FEATURED = 1

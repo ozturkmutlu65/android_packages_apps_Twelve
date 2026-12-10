@@ -53,6 +53,7 @@ import org.lineageos.twelve.MainActivity
 import org.lineageos.twelve.R
 import org.lineageos.twelve.TwelveApplication
 import org.lineageos.twelve.datasources.YouTubeMusicDataSource
+import org.lineageos.twelve.datasources.youtubemusic.OnlineHistory
 import org.lineageos.twelve.datasources.youtubemusic.YouTubeMusicStreamResolver
 import org.lineageos.twelve.ext.Bundle
 import org.lineageos.twelve.ext.enableFloatOutput
@@ -214,11 +215,33 @@ class PlaybackService : MediaLibraryService() {
 
     private val autoplaySimilarListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            mediaItem?.let { recordOnlineHistory(it) }
             maybeAppendSimilarSongs()
         }
 
         override fun onTimelineChanged(timeline: Timeline, reason: Int) {
             maybeAppendSimilarSongs()
+        }
+    }
+
+    private fun recordOnlineHistory(mediaItem: MediaItem) {
+        val uri = runCatching { mediaItem.mediaId.toUri() }.getOrNull() ?: return
+        if (uri.scheme != YouTubeMusicDataSource.SCHEME) {
+            return
+        }
+        val videoId = uri.lastPathSegment ?: return
+
+        mediaItem.mediaMetadata.let { metadata ->
+            OnlineHistory.record(
+                OnlineHistory.Entry(
+                    videoId = videoId,
+                    title = metadata.title?.toString(),
+                    artistName = metadata.artist?.toString(),
+                    albumTitle = metadata.albumTitle?.toString(),
+                    thumbnailUrl = metadata.artworkUri?.toString(),
+                    durationMs = metadata.durationMs,
+                )
+            )
         }
     }
 

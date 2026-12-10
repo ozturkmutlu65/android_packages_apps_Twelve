@@ -13,6 +13,7 @@ import coil3.SingletonImageLoader
 import com.google.android.material.color.DynamicColors
 import kotlinx.coroutines.MainScope
 import org.lineageos.twelve.database.TwelveDatabase
+import org.lineageos.twelve.datasources.youtubemusic.OnlineHistory
 import org.lineageos.twelve.repositories.MediaRepository
 import org.lineageos.twelve.repositories.OutputConfigurationRepository
 import org.lineageos.twelve.repositories.ProvidersRepository
@@ -37,6 +38,9 @@ class TwelveApplication : Application(), SingletonImageLoader.Factory {
 
         // Observe dynamic colors changes
         DynamicColors.applyToActivitiesIfAvailable(this)
+
+        // Recently played online songs, used by the online home page
+        OnlineHistory.init(this)
     }
 
     override fun newImageLoader(context: PlatformContext) = ImageLoader.Builder(this)
