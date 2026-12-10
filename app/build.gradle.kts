@@ -72,6 +72,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+
+        // Needed by NewPipe Extractor on minSdk < 33
+        isCoreLibraryDesugaringEnabled = true
     }
 }
 
@@ -114,6 +117,8 @@ dependencies {
         exclude(group = "com.android.support")
     }
     implementation(libs.okhttp)
+    implementation(libs.newpipe.extractor)
+    coreLibraryDesugaring(libs.android.desugar)
 }
 
 generateBp {

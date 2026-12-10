@@ -10,12 +10,9 @@ import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
 import okhttp3.Cache
@@ -26,13 +23,28 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.lineageos.twelve.ext.executeAsync
 import org.lineageos.twelve.models.Error
 import org.lineageos.twelve.models.Result
+import org.schabi.newpipe.extractor.MediaFormat
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.exceptions.ExtractionException
+import org.schabi.newpipe.extractor.localization.ContentCountry
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.services.youtube.YoutubeParsingHelper
+import org.schabi.newpipe.extractor.stream.AudioStream
+import org.schabi.newpipe.extractor.stream.AudioTrackType
+import org.schabi.newpipe.extractor.stream.DeliveryMethod
+import org.schabi.newpipe.extractor.stream.StreamExtractor
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
 /**
- * Minimal YouTube Music (InnerTube) client. Anonymous, read only.
+ * Minimal YouTube Music client. Anonymous, read only.
+ *
+ * Browsing and search go straight to YouTube Music's InnerTube API. Playable streams come from
+ * NewPipe Extractor, which keeps up with YouTube's player changes (signature and throttling
+ * parameter deobfuscation, working clients).
  *
  * @param language Interface language (hl), e.g. "tr"
  * @param region Content region (gl), e.g. "TR". This decides what the home page shows
@@ -80,6 +92,10 @@ class YouTubeMusicClient(
 
     private val streamCache = ConcurrentHashMap<String, Stream>()
 
+    init {
+        initNewPipe(okHttpClient, language, region)
+    }
+
     // Metadata
 
     suspend fun home() = browse(HOME_BROWSE_ID)
@@ -104,12 +120,36 @@ class YouTubeMusicClient(
     suspend fun videoDetails(videoId: String): Result<VideoDetails, Error> = withContext(
         Dispatchers.IO
     ) {
-        when (val result = playerResponse(InnerTubeClient.streamClients.first(), videoId)) {
-            is Result.Success -> parseVideoDetails(result.data)?.let {
-                Result.Success(it)
-            } ?: Result.Failure(Error.NOT_FOUND)
+        try {
+            val extractor = fetchStreamExtractor(videoId)
 
-            is Result.Failure -> Result.Failure(result.error)
+            // We'll most likely play it right after, keep the stream around
+            pickAudioStream(extractor)?.let { streamCache[videoId] = it }
+
+            Result.Success(
+                VideoDetails(
+                    videoId = videoId,
+                    title = runCatching { extractor.name }.getOrNull(),
+                    author = runCatching { extractor.uploaderName }.getOrNull()
+                        ?.removeSuffix(" - Topic"),
+                    channelId = runCatching { extractor.uploaderUrl }.getOrNull()
+                        ?.substringAfter("/channel/", "")
+                        ?.substringBefore("/")
+                        ?.takeIf { it.isNotEmpty() },
+                    durationMs = runCatching { extractor.length }.getOrNull()
+                        ?.takeIf { it > 0 }
+                        ?.let { it * 1000 },
+                    thumbnailUrl = runCatching { extractor.thumbnails }.getOrNull()
+                        ?.maxByOrNull { it.height }
+                        ?.url,
+                )
+            )
+        } catch (e: IOException) {
+            Log.e(LOG_TAG, "Failed to fetch details of $videoId", e)
+            Result.Failure(Error.IO)
+        } catch (e: ExtractionException) {
+            Log.e(LOG_TAG, "Failed to extract details of $videoId", e)
+            Result.Failure(Error.NOT_FOUND)
         }
     }
 
@@ -124,108 +164,68 @@ class YouTubeMusicClient(
             it.expiresAtMs - System.currentTimeMillis() > STREAM_EXPIRY_MARGIN_MS
         }?.let { return it }
 
-        for (client in InnerTubeClient.streamClients) {
-            val response = runCatching {
-                executeBlocking(client, "player", playerBody(client, videoId))
-            }.onFailure {
-                Log.w(LOG_TAG, "Player request failed with ${client.clientName}", it)
-            }.getOrNull() ?: continue
-
-            val stream = pickAudioStream(response, client)
-            if (stream != null) {
-                streamCache[videoId] = stream
-                return stream
-            }
-
-            val status = (response as? JsonObject)?.obj("playabilityStatus")
-            Log.w(
-                LOG_TAG,
-                "No usable stream from ${client.clientName}: " +
-                        "${status?.str("status")} ${status?.str("reason")}"
-            )
+        val stream = try {
+            pickAudioStream(fetchStreamExtractor(videoId))
+        } catch (e: IOException) {
+            Log.e(LOG_TAG, "Failed to fetch streams of $videoId", e)
+            null
+        } catch (e: ExtractionException) {
+            Log.e(LOG_TAG, "Failed to extract streams of $videoId", e)
+            null
         }
 
-        return null
+        when (stream) {
+            null -> Log.w(LOG_TAG, "No playable audio stream for $videoId")
+            else -> streamCache[videoId] = stream
+        }
+
+        return stream
     }
 
     fun invalidateStream(videoId: String) {
         streamCache.remove(videoId)
     }
 
-    private fun pickAudioStream(response: JsonElement, client: InnerTubeClient): Stream? {
-        val root = response as? JsonObject ?: return null
-
-        if (root.obj("playabilityStatus")?.str("status") != "OK") {
-            return null
+    private fun fetchStreamExtractor(videoId: String): StreamExtractor =
+        ServiceList.YouTube.getStreamExtractor("$WATCH_URL$videoId").apply {
+            fetchPage()
         }
 
-        val formats = root.obj("streamingData")?.get("adaptiveFormats") as? JsonArray
-            ?: return null
+    /**
+     * Pick the best progressive audio stream, preferring the original audio track and Opus.
+     */
+    private fun pickAudioStream(extractor: StreamExtractor): Stream? {
+        val streams = try {
+            extractor.audioStreams
+        } catch (e: ExtractionException) {
+            Log.e(LOG_TAG, "Failed to get audio streams", e)
+            return null
+        }.filter { it.isUrl && it.deliveryMethod == DeliveryMethod.PROGRESSIVE_HTTP }
 
-        val best = formats.mapNotNull { it as? JsonObject }
-            .filter { it.str("mimeType")?.startsWith("audio/") == true }
-            .filter { it.str("url") != null } // Ciphered formats need a JS player, skip them
-            .maxWithOrNull(
-                compareBy<JsonObject> {
-                    // Prefer Opus, it's better at the same bitrate
-                    if (it.str("mimeType")?.contains("opus") == true) 1 else 0
-                }.thenBy { it.str("bitrate")?.toLongOrNull() ?: 0L }
-            ) ?: return null
+        val original = streams.filter {
+            it.audioTrackType == null || it.audioTrackType == AudioTrackType.ORIGINAL
+        }
 
-        val url = best.str("url") ?: return null
+        val best = original.ifEmpty { streams }.maxWithOrNull(
+            compareBy<AudioStream> {
+                if (it.format == MediaFormat.WEBMA_OPUS) 1 else 0
+            }.thenBy { it.averageBitrate }
+        ) ?: return null
+
+        val url = best.content
         val expire = Uri.parse(url).getQueryParameter("expire")?.toLongOrNull()
             ?.let { it * 1000 }
             ?: (System.currentTimeMillis() + DEFAULT_STREAM_LIFETIME_MS)
 
         return Stream(
             url = url,
-            userAgent = client.userAgent,
-            mimeType = best.str("mimeType")?.substringBefore(";"),
+            userAgent = when (YoutubeParsingHelper.isVisionOsStreamingUrl(url)) {
+                true -> YoutubeParsingHelper.getVisionOsUserAgent(null)
+                false -> NewPipeDownloader.USER_AGENT
+            },
+            mimeType = best.format?.mimeType,
             expiresAtMs = expire,
         )
-    }
-
-    private fun parseVideoDetails(response: JsonElement): VideoDetails? {
-        val details = (response as? JsonObject)?.obj("videoDetails") ?: return null
-        val videoId = details.str("videoId") ?: return null
-
-        val thumbnail = (details.obj("thumbnail")?.get("thumbnails") as? JsonArray)
-            ?.mapNotNull { it as? JsonObject }
-            ?.maxByOrNull { it.str("width")?.toIntOrNull() ?: 0 }
-            ?.str("url")
-
-        return VideoDetails(
-            videoId = videoId,
-            title = details.str("title"),
-            author = details.str("author")?.removeSuffix(" - Topic"),
-            channelId = details.str("channelId"),
-            durationMs = details.str("lengthSeconds")?.toLongOrNull()?.let { it * 1000 },
-            thumbnailUrl = thumbnail,
-        )
-    }
-
-    // Requests
-
-    private suspend fun playerResponse(
-        client: InnerTubeClient,
-        videoId: String,
-    ): Result<JsonElement, Error> = withContext(Dispatchers.IO) {
-        try {
-            Result.Success(executeBlocking(client, "player", playerBody(client, videoId)))
-        } catch (e: IOException) {
-            Log.e(LOG_TAG, "Player request failed", e)
-            Result.Failure(Error.IO)
-        } catch (e: IllegalArgumentException) {
-            Log.e(LOG_TAG, "Invalid player response", e)
-            Result.Failure(Error.DESERIALIZATION)
-        }
-    }
-
-    private fun playerBody(client: InnerTubeClient, videoId: String) = buildJsonObject {
-        putContext(client)
-        put("videoId", videoId)
-        put("contentCheckOk", true)
-        put("racyCheckOk", true)
     }
 
     private suspend fun request(
@@ -269,19 +269,6 @@ class YouTubeMusicClient(
         }
     }
 
-    private fun executeBlocking(
-        client: InnerTubeClient,
-        endpoint: String,
-        json: JsonObject,
-    ): JsonElement = okHttpClient.newCall(buildRequest(client, endpoint, json)).execute().use {
-        if (!it.isSuccessful) {
-            throw IOException("$endpoint returned HTTP ${it.code}")
-        }
-        Json.parseToJsonElement(
-            it.body?.string() ?: throw IOException("Empty $endpoint response")
-        )
-    }
-
     private fun buildRequest(
         client: InnerTubeClient,
         endpoint: String,
@@ -322,10 +309,6 @@ class YouTubeMusicClient(
         }
     }
 
-    private fun JsonObject.obj(key: String) = this[key] as? JsonObject
-
-    private fun JsonObject.str(key: String) = (this[key] as? JsonPrimitive)?.contentOrNull
-
     /**
      * Search result filters.
      */
@@ -338,6 +321,25 @@ class YouTubeMusicClient(
 
     companion object {
         private const val LOG_TAG = "YouTubeMusicClient"
+
+        private const val WATCH_URL = "https://www.youtube.com/watch?v="
+
+        @Volatile
+        private var newPipeInitialized = false
+
+        @Synchronized
+        private fun initNewPipe(okHttpClient: OkHttpClient, language: String, region: String) {
+            if (newPipeInitialized) {
+                return
+            }
+
+            NewPipe.init(
+                NewPipeDownloader(okHttpClient),
+                Localization(language, region),
+                ContentCountry(region),
+            )
+            newPipeInitialized = true
+        }
 
         private const val HOME_BROWSE_ID = "FEmusic_home"
         private const val CHARTS_BROWSE_ID = "FEmusic_charts"

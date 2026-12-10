@@ -12,6 +12,7 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.ResolvingDataSource
 import org.lineageos.twelve.datasources.YouTubeMusicDataSource
 import java.io.IOException
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Turns `ytmstream://audio/<videoId>` playback URIs into real stream URLs when Media3 opens
@@ -31,11 +32,22 @@ object YouTubeMusicStreamResolver : ResolvingDataSource.Resolver {
         val stream = YouTubeMusic.client.resolveStreamBlocking(videoId)
             ?: throw IOException("No playable stream for $videoId")
 
+        // Request googlevideo the way NewPipe does: POST with a tiny body, a request number and
+        // the user agent of the client that got the URL
         return dataSpec.buildUpon()
-            .setUri(stream.url.toUri())
+            .setUri("${stream.url}&rn=${requestNumber.incrementAndGet()}".toUri())
+            .setHttpMethod(DataSpec.HTTP_METHOD_POST)
+            .setHttpBody(POST_BODY)
             .setHttpRequestHeaders(
-                dataSpec.httpRequestHeaders + mapOf("User-Agent" to stream.userAgent)
+                dataSpec.httpRequestHeaders + mapOf(
+                    "User-Agent" to stream.userAgent,
+                    "TE" to "trailers",
+                )
             )
             .build()
     }
+
+    private val requestNumber = AtomicLong(0)
+
+    private val POST_BODY = byteArrayOf(0x78, 0)
 }
