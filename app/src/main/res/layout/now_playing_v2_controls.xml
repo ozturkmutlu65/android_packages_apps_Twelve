@@ -17,37 +17,28 @@
         android:ellipsize="marquee"
         android:marqueeRepeatLimit="marquee_forever"
         android:singleLine="true"
-        android:textAppearance="?attr/textAppearanceHeadlineSmallEmphasized"
+        android:textAppearance="?attr/textAppearanceTitleLargeEmphasized"
         android:textColor="@android:color/white"
+        android:textSize="22sp"
+        android:textStyle="bold"
         tools:text="No Coke (7&quot; Mix)" />
 
     <TextView
         android:id="@+id/artistNameTextView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:ellipsize="marquee"
         android:marqueeRepeatLimit="marquee_forever"
         android:singleLine="true"
-        android:textAppearance="?attr/textAppearanceTitleMedium"
-        android:textColor="#E6FFFFFF"
+        android:textAppearance="?attr/textAppearanceBodyLarge"
+        android:textColor="#B3FFFFFF"
         tools:text="Dr. Alban" />
-
-    <TextView
-        android:id="@+id/albumTitleTextView"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="marquee"
-        android:marqueeRepeatLimit="marquee_forever"
-        android:singleLine="true"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="#99FFFFFF"
-        tools:text="The Very Best of 1990-1997" />
 
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp">
+        android:layout_marginTop="20dp">
 
         <com.google.android.material.slider.Slider
             android:id="@+id/progressSlider"
@@ -57,11 +48,19 @@
             android:contentDescription="@string/now_playing_progress"
             android:valueFrom="0"
             android:valueTo="1"
+            app:haloRadius="0dp"
             app:labelBehavior="floating"
             app:thumbColor="@android:color/white"
+            app:thumbElevation="0dp"
+            app:thumbHeight="12dp"
+            app:thumbTrackGapSize="0dp"
+            app:thumbWidth="12dp"
             app:tickVisible="false"
             app:trackColorActive="@android:color/white"
-            app:trackColorInactive="#40FFFFFF" />
+            app:trackColorInactive="#4DFFFFFF"
+            app:trackHeight="4dp"
+            app:trackInsideCornerSize="2dp"
+            app:trackStopIndicatorSize="0dp" />
 
         <com.google.android.material.progressindicator.LinearProgressIndicator
             android:id="@+id/linearProgressIndicator"
@@ -86,7 +85,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
             android:textColor="#B3FFFFFF"
             tools:text="0:12" />
 
@@ -94,7 +93,7 @@
             android:id="@+id/durationTimestampTextView"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:textAppearance="?attr/textAppearanceLabelMedium"
             android:textColor="#B3FFFFFF"
             tools:text="3:58" />
 
@@ -103,8 +102,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:layout_marginBottom="8dp"
+        android:layout_marginTop="8dp"
         android:gravity="center"
         android:orientation="horizontal">
 
@@ -130,24 +128,26 @@
             android:contentDescription="@string/now_playing_previous"
             android:tooltipText="@string/now_playing_previous"
             app:icon="@drawable/ic_skip_previous"
-            app:iconSize="36dp"
+            app:iconSize="40dp"
             app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large" />
 
         <Space
-            android:layout_width="12dp"
-            android:layout_height="0dp" />
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/playPauseMaterialButton"
             style="@style/Widget.Twelve.NowPlaying.PlayButton"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="@dimen/now_playing_play_button_size"
+            android:layout_height="@dimen/now_playing_play_button_size"
             android:contentDescription="@string/now_playing_play_pause"
             app:icon="@drawable/ic_play_arrow" />
 
         <Space
-            android:layout_width="12dp"
-            android:layout_height="0dp" />
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/nextTrackMaterialButton"
@@ -157,7 +157,7 @@
             android:contentDescription="@string/now_playing_next"
             android:tooltipText="@string/now_playing_next"
             app:icon="@drawable/ic_skip_next"
-            app:iconSize="36dp"
+            app:iconSize="40dp"
             app:materialSizeOverlay="@style/SizeOverlay.Material3Expressive.Button.IconButton.Large" />
 
         <Space
@@ -173,6 +173,40 @@
             android:contentDescription="@string/now_playing_repeat"
             android:tooltipText="@string/now_playing_repeat"
             app:icon="@drawable/ic_repeat" />
+
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/statsMaterialButton"
+            style="@style/Widget.Twelve.NowPlaying.Chip"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:icon="@drawable/ic_mobile_speaker"
+            app:iconPadding="8dp"
+            app:iconSize="18dp"
+            app:iconTint="@android:color/white"
+            tools:text="OPUS" />
+
+        <Space
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            android:layout_weight="1" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/queueMaterialButton"
+            style="@style/Widget.Twelve.NowPlaying.IconButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/now_playing_queue"
+            android:tooltipText="@string/now_playing_queue"
+            app:icon="@drawable/ic_playlist_play" />
 
     </LinearLayout>
 

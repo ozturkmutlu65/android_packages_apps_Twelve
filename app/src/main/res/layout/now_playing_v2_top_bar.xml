@@ -20,30 +20,43 @@
         android:tooltipText="@string/now_playing_collapse"
         app:icon="@drawable/ic_keyboard_arrow_down" />
 
-    <Space
+    <LinearLayout
         android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/statsMaterialButton"
-        style="@style/Widget.Twelve.NowPlaying.Chip"
-        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        tools:text="OPUS" />
+        android:layout_marginHorizontal="8dp"
+        android:layout_weight="1"
+        android:gravity="center"
+        android:orientation="vertical">
 
-    <Space
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:letterSpacing="0.1"
+            android:text="@string/now_playing_playing_from"
+            android:textAllCaps="true"
+            android:textAppearance="?attr/textAppearanceLabelSmall"
+            android:textColor="#B3FFFFFF" />
+
+        <TextView
+            android:id="@+id/sourceTextView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceLabelLarge"
+            android:textColor="@android:color/white"
+            android:textStyle="bold"
+            tools:text="The Very Best of 1990-1997" />
+
+    </LinearLayout>
 
     <com.google.android.material.button.MaterialButton
-        android:id="@+id/queueMaterialButton"
+        android:id="@+id/moreMaterialButton"
         style="@style/Widget.Twelve.NowPlaying.IconButton"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:contentDescription="@string/now_playing_queue"
-        android:tooltipText="@string/now_playing_queue"
-        app:icon="@drawable/ic_playlist_play" />
+        android:contentDescription="@string/now_playing_more"
+        android:tooltipText="@string/now_playing_more"
+        app:icon="@drawable/ic_more_vert" />
 
 </LinearLayout>

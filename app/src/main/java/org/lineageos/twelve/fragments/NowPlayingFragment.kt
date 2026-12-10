@@ -8,9 +8,7 @@ package org.lineageos.twelve.fragments
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
-import android.graphics.RenderEffect
-import android.graphics.Shader
-import android.os.Build
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Log
 import android.view.View
@@ -21,7 +19,6 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -29,7 +26,6 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.media3.common.Player
 import androidx.navigation.fragment.findNavController
-import coil3.asDrawable
 import coil3.toBitmap
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.progressindicator.LinearProgressIndicator
@@ -42,6 +38,8 @@ import org.lineageos.twelve.ext.loadThumbnail
 import org.lineageos.twelve.ext.navigateSafe
 import org.lineageos.twelve.ext.updatePadding
 import org.lineageos.twelve.ext.updateValueAndRange
+import org.lineageos.twelve.models.FlowResult.Companion.getOrNull
+import org.lineageos.twelve.models.OutputConfiguration
 import org.lineageos.twelve.models.PlaybackState
 import org.lineageos.twelve.models.RepeatMode
 import org.lineageos.twelve.models.Result
@@ -58,14 +56,14 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
     // Views
     private val albumArtImageView by getViewProperty<ImageView>(R.id.albumArtImageView)
-    private val albumTitleTextView by getViewProperty<TextView>(R.id.albumTitleTextView)
     private val artistNameTextView by getViewProperty<TextView>(R.id.artistNameTextView)
     private val audioTitleTextView by getViewProperty<TextView>(R.id.audioTitleTextView)
-    private val backgroundImageView by getViewProperty<ImageView>(R.id.backgroundImageView)
+    private val backgroundGradientView by getViewProperty<View>(R.id.backgroundGradientView)
     private val collapseMaterialButton by getViewProperty<MaterialButton>(R.id.collapseMaterialButton)
     private val currentTimestampTextView by getViewProperty<TextView>(R.id.currentTimestampTextView)
     private val durationTimestampTextView by getViewProperty<TextView>(R.id.durationTimestampTextView)
     private val insetsFrameLayout by getViewProperty<FrameLayout>(R.id.insetsFrameLayout)
+    private val moreMaterialButton by getViewProperty<MaterialButton>(R.id.moreMaterialButton)
     private val linearProgressIndicator by getViewProperty<LinearProgressIndicator>(R.id.linearProgressIndicator)
     private val nextTrackMaterialButton by getViewProperty<MaterialButton>(R.id.nextTrackMaterialButton)
     private val playPauseMaterialButton by getViewProperty<MaterialButton>(R.id.playPauseMaterialButton)
@@ -73,11 +71,17 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private val progressSlider by getViewProperty<Slider>(R.id.progressSlider)
     private val queueMaterialButton by getViewProperty<MaterialButton>(R.id.queueMaterialButton)
     private val repeatMaterialButton by getViewProperty<MaterialButton>(R.id.repeatMaterialButton)
+    private val sourceTextView by getViewProperty<TextView>(R.id.sourceTextView)
     private val shuffleMaterialButton by getViewProperty<MaterialButton>(R.id.shuffleMaterialButton)
     private val statsMaterialButton by getViewProperty<MaterialButton>(R.id.statsMaterialButton)
 
     // Progress slider state
     private var isProgressSliderDragging = false
+
+    // Color of the active shuffle and repeat buttons, from the cover
+    private var accentColor = DEFAULT_ACCENT_COLOR
+    private var isShuffleEnabled = false
+    private var isRepeatEnabled = false
 
     // Status bar icons, restored when leaving
     private var wasAppearanceLightStatusBars: Boolean? = null
@@ -102,19 +106,12 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
             windowInsets
         }
 
-        // Background blur
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            backgroundImageView.setRenderEffect(
-                RenderEffect.createBlurEffect(BLUR_RADIUS, BLUR_RADIUS, Shader.TileMode.CLAMP)
-            )
-        } else {
-            backgroundImageView.alpha = 0.5f
-        }
+        // Background: gradient from the cover color to near black
+        applyCoverColor(null)
 
         // Marquee
         audioTitleTextView.isSelected = true
         artistNameTextView.isSelected = true
-        albumTitleTextView.isSelected = true
 
         // Top bar
         collapseMaterialButton.setOnClickListener {
@@ -125,6 +122,18 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
             findNavController().navigateSafe(
                 R.id.action_nowPlayingFragment_to_fragment_now_playing_stats_dialog
             )
+        }
+
+        moreMaterialButton.setOnClickListener {
+            viewModel.audio.value.getOrNull()?.let {
+                findNavController().navigateSafe(
+                    R.id.action_nowPlayingFragment_to_fragment_media_item_bottom_sheet_dialog,
+                    MediaItemBottomSheetDialogFragment.createBundle(
+                        it.uri,
+                        fromNowPlaying = true,
+                    )
+                )
+            }
         }
 
         queueMaterialButton.setOnClickListener {
@@ -206,10 +215,11 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                             artistNameTextView.text = artistName
                         }
 
-                        val albumTitle = mediaMetadata.albumTitle
-                        albumTitleTextView.isVisible = !albumTitle.isNullOrBlank()
-                        if (albumTitleTextView.text != albumTitle) {
-                            albumTitleTextView.text = albumTitle
+                        // Like "Playing from": the album, or the artist when there's none
+                        val source = mediaMetadata.albumTitle?.takeIf { it.isNotBlank() }
+                            ?: artistName
+                        if (sourceTextView.text != source) {
+                            sourceTextView.text = source
                         }
                     }
                 }
@@ -245,8 +255,39 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                 }
 
                 launch {
+                    viewModel.outputConfiguration.collectLatest { outputConfiguration ->
+                        statsMaterialButton.setIconResource(
+                            when (outputConfiguration?.device?.type) {
+                                OutputConfiguration.Device.Type.HEADPHONES ->
+                                    R.drawable.ic_headphones
+
+                                OutputConfiguration.Device.Type.EXTERNAL_SPEAKERS ->
+                                    R.drawable.ic_speaker_group
+
+                                OutputConfiguration.Device.Type.BLUETOOTH ->
+                                    R.drawable.ic_bluetooth
+
+                                OutputConfiguration.Device.Type.HDMI ->
+                                    R.drawable.ic_settings_input_hdmi
+
+                                OutputConfiguration.Device.Type.USB -> R.drawable.ic_usb
+
+                                OutputConfiguration.Device.Type.REMOTE -> R.drawable.ic_cast
+
+                                OutputConfiguration.Device.Type.HEARING_AID ->
+                                    R.drawable.ic_hearing_aid
+
+                                OutputConfiguration.Device.Type.BUILTIN,
+                                null -> R.drawable.ic_mobile_speaker
+                            }
+                        )
+                    }
+                }
+
+                launch {
                     viewModel.shuffleMode.collectLatest { shuffleModeEnabled ->
-                        shuffleMaterialButton.alpha = toggleAlpha(shuffleModeEnabled)
+                        isShuffleEnabled = shuffleModeEnabled
+                        updateToggleButtons()
                     }
                 }
 
@@ -260,7 +301,8 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
                                 RepeatMode.ONE -> R.drawable.ic_repeat_one
                             }
                         )
-                        repeatMaterialButton.alpha = toggleAlpha(it != RepeatMode.NONE)
+                        isRepeatEnabled = it != RepeatMode.NONE
+                        updateToggleButtons()
                     }
                 }
 
@@ -331,40 +373,58 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     }
 
     /**
-     * Load the cover, use it as the blurred background and tint the controls with its color.
+     * Load the cover and color the background and the toggles after it.
      */
     private fun loadArtwork(data: Any?) {
         albumArtImageView.loadThumbnail(data) {
             target(
                 onSuccess = { image ->
-                    val drawable = image.asDrawable(resources)
-                    albumArtImageView.setImageDrawable(drawable)
-                    backgroundImageView.setImageDrawable(
-                        drawable.constantState?.newDrawable(resources)?.mutate() ?: drawable
-                    )
-
-                    applyAccentColor(averageColor(image.toBitmap()))
+                    albumArtImageView.setImageBitmap(image.toBitmap())
+                    applyCoverColor(averageColor(image.toBitmap()))
                 },
                 onError = {
                     albumArtImageView.setImageResource(R.drawable.ic_music_note)
-                    backgroundImageView.setImageDrawable(null)
-                    applyAccentColor(null)
+                    applyCoverColor(null)
                 },
             )
         }
     }
 
-    private fun applyAccentColor(color: Int?) {
-        // A light version of the cover color for the play button and progress, white otherwise
-        val accent = color?.let { ColorUtils.blendARGB(it, Color.WHITE, 0.55f) } ?: Color.WHITE
-        val onAccent = color?.let { ColorUtils.blendARGB(it, Color.BLACK, 0.75f) } ?: Color.BLACK
+    private fun applyCoverColor(color: Int?) {
+        // A dimmed cover color on top, fading to near black, as in the big streaming apps
+        val top = color?.let { darken(it) } ?: DEFAULT_BACKGROUND_COLOR
+        backgroundGradientView.background = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                top,
+                ColorUtils.blendARGB(top, BACKGROUND_END_COLOR, 0.6f),
+                BACKGROUND_END_COLOR,
+            ),
+        )
 
-        playPauseMaterialButton.backgroundTintList = ColorStateList.valueOf(accent)
-        playPauseMaterialButton.iconTint = ColorStateList.valueOf(onAccent)
+        accentColor = color?.let { ColorUtils.blendARGB(it, Color.WHITE, 0.45f) }
+            ?: DEFAULT_ACCENT_COLOR
+        linearProgressIndicator.setIndicatorColor(Color.WHITE)
+        updateToggleButtons()
+    }
 
-        progressSlider.trackActiveTintList = ColorStateList.valueOf(accent)
-        progressSlider.thumbTintList = ColorStateList.valueOf(accent)
-        linearProgressIndicator.setIndicatorColor(accent)
+    /**
+     * Bring very light or very dark covers to a color white text reads well on.
+     */
+    private fun darken(color: Int): Int {
+        val hsl = FloatArray(3)
+        ColorUtils.colorToHSL(color, hsl)
+        hsl[2] = hsl[2].coerceIn(0.18f, 0.32f)
+        return ColorUtils.HSLToColor(hsl)
+    }
+
+    private fun updateToggleButtons() {
+        shuffleMaterialButton.iconTint = ColorStateList.valueOf(
+            if (isShuffleEnabled) accentColor else INACTIVE_TOGGLE_COLOR
+        )
+        repeatMaterialButton.iconTint = ColorStateList.valueOf(
+            if (isRepeatEnabled) accentColor else INACTIVE_TOGGLE_COLOR
+        )
     }
 
     private fun averageColor(bitmap: Bitmap): Int? = runCatching {
@@ -377,14 +437,12 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         Log.w(LOG_TAG, "Failed to get the cover color", it)
     }.getOrNull()
 
-    private fun toggleAlpha(enabled: Boolean) = when (enabled) {
-        true -> 1f
-        false -> 0.45f
-    }
-
     companion object {
         private val LOG_TAG = NowPlayingFragment::class.simpleName!!
 
-        private const val BLUR_RADIUS = 90f
+        private const val DEFAULT_BACKGROUND_COLOR = 0xFF2A2A2A.toInt()
+        private const val BACKGROUND_END_COLOR = 0xFF121212.toInt()
+        private const val DEFAULT_ACCENT_COLOR = 0xFF9EF0E4.toInt()
+        private const val INACTIVE_TOGGLE_COLOR = 0xB3FFFFFF.toInt()
     }
 }

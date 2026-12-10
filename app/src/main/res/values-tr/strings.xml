@@ -243,6 +243,8 @@
     <string name="home_mode_online_disabled">Önce ayarlardan çevrim içi müziği aç</string>
 
     <!-- Now playing -->
+    <string name="now_playing_playing_from">Şu an çalıyor</string>
+    <string name="now_playing_more">Diğer seçenekler</string>
     <string name="now_playing_collapse">Küçült</string>
     <string name="now_playing_queue">Sıra</string>
     <string name="now_playing_progress">Çalma konumu</string>

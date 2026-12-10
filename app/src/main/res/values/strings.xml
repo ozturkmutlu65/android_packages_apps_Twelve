@@ -353,6 +353,8 @@
     <string name="home_mode_online_disabled">Turn on online music in the settings first</string>
 
     <!-- Now playing -->
+    <string name="now_playing_playing_from">Now playing</string>
+    <string name="now_playing_more">More options</string>
     <string name="now_playing_collapse">Collapse</string>
     <string name="now_playing_queue">Queue</string>
     <string name="now_playing_progress">Playback position</string>
