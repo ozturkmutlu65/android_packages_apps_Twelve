@@ -5,13 +5,17 @@
 
 package org.lineageos.twelve.fragments
 
+import android.annotation.SuppressLint
 import android.content.res.ColorStateList
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.util.Log
+import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
@@ -28,6 +32,7 @@ import androidx.media3.common.Player
 import androidx.navigation.fragment.findNavController
 import coil3.toBitmap
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import com.google.android.material.slider.Slider
 import kotlinx.coroutines.flow.collect
@@ -49,6 +54,7 @@ import org.lineageos.twelve.ui.views.SwipeDownDismissLayout
 import org.lineageos.twelve.utils.PlaybackSource
 import org.lineageos.twelve.utils.TimestampFormatter
 import org.lineageos.twelve.viewmodels.NowPlayingViewModel
+import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /**
@@ -59,6 +65,7 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
     private val viewModel by viewModels<NowPlayingViewModel>()
 
     // Views
+    private val albumArtCardView by getViewProperty<MaterialCardView>(R.id.albumArtCardView)
     private val albumArtImageView by getViewProperty<ImageView>(R.id.albumArtImageView)
     private val artistNameTextView by getViewProperty<TextView>(R.id.artistNameTextView)
     private val audioTitleTextView by getViewProperty<TextView>(R.id.audioTitleTextView)
@@ -124,6 +131,9 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         swipeDownDismissLayout.onDismiss = {
             findNavController().navigateUp()
         }
+
+        // Swipe the cover sideways to change song
+        setupCoverSwipe()
 
         // Top bar
         collapseMaterialButton.setOnClickListener {
@@ -406,6 +416,130 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
         super.onPause()
     }
 
+    /**
+     * Swipe the cover sideways to change song: left for the next one, right for the previous
+     * one. The cover follows the finger, flies out, and the new one slides in.
+     */
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupCoverSwipe() {
+        val touchSlop = ViewConfiguration.get(requireContext()).scaledTouchSlop
+        val minFlingVelocity = ViewConfiguration.get(requireContext()).scaledMinimumFlingVelocity
+        var downX = 0f
+        var downY = 0f
+        var isSwiping = false
+        var velocityTracker: VelocityTracker? = null
+
+        fun settle() {
+            albumArtCardView.animate()
+                .translationX(0f)
+                .alpha(1f)
+                .rotation(0f)
+                .setDuration(COVER_SWIPE_ANIMATION_MS)
+                .start()
+        }
+
+        fun changeSong(next: Boolean) {
+            val width = albumArtCardView.width.toFloat()
+            val direction = if (next) -1f else 1f
+
+            albumArtCardView.animate()
+                .translationX(direction * width)
+                .alpha(0f)
+                .setDuration(COVER_SWIPE_ANIMATION_MS)
+                .withEndAction {
+                    when (next) {
+                        true -> viewModel.seekToNext()
+                        false -> viewModel.seekToPreviousSong()
+                    }
+
+                    // The new cover comes in from the other side
+                    albumArtCardView.translationX = -direction * width
+                    albumArtCardView.rotation = 0f
+                    albumArtCardView.animate()
+                        .translationX(0f)
+                        .alpha(1f)
+                        .setDuration(COVER_SWIPE_ANIMATION_MS)
+                        .start()
+                }
+                .start()
+        }
+
+        albumArtCardView.setOnTouchListener { view, event ->
+            val tracker = velocityTracker ?: VelocityTracker.obtain().also {
+                velocityTracker = it
+            }
+            val copy = MotionEvent.obtain(event).apply { setLocation(event.rawX, event.rawY) }
+            tracker.addMovement(copy)
+            copy.recycle()
+
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    view.animate().cancel()
+                    downX = event.rawX
+                    downY = event.rawY
+                    isSwiping = false
+                    true
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+
+                    if (!isSwiping && abs(dx) > touchSlop && abs(dx) > abs(dy)) {
+                        isSwiping = true
+                        // Keep the swipe down to close from taking over
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+
+                    if (isSwiping) {
+                        view.translationX = dx
+                        view.rotation = dx / view.width.coerceAtLeast(1) * COVER_SWIPE_MAX_ROTATION
+                        view.alpha = 1f - (abs(dx) / view.width.coerceAtLeast(1)) * 0.5f
+                    }
+                    true
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    val dx = event.rawX - downX
+                    tracker.computeCurrentVelocity(1000)
+                    val velocityX = tracker.xVelocity
+
+                    val far = abs(dx) > view.width * COVER_SWIPE_FRACTION
+                    val fast = abs(velocityX) > minFlingVelocity * COVER_SWIPE_FLING_FACTOR &&
+                            abs(dx) > touchSlop
+                    val next = dx < 0
+
+                    // At the ends of the queue the cover just bounces back
+                    val canChange = when (next) {
+                        true -> viewModel.hasNextSong()
+                        false -> viewModel.hasPreviousSong()
+                    }
+
+                    if (isSwiping && (far || fast) && canChange) {
+                        changeSong(next)
+                    } else {
+                        settle()
+                    }
+
+                    isSwiping = false
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                    true
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    settle()
+                    isSwiping = false
+                    velocityTracker?.recycle()
+                    velocityTracker = null
+                    true
+                }
+
+                else -> false
+            }
+        }
+    }
+
     private fun windowInsetsController() = activity?.window?.let { window ->
         WindowCompat.getInsetsController(window, window.decorView)
     }
@@ -507,6 +641,11 @@ class NowPlayingFragment : Fragment(R.layout.fragment_now_playing) {
 
     companion object {
         private val LOG_TAG = NowPlayingFragment::class.simpleName!!
+
+        private const val COVER_SWIPE_ANIMATION_MS = 180L
+        private const val COVER_SWIPE_FRACTION = 0.3f
+        private const val COVER_SWIPE_FLING_FACTOR = 8
+        private const val COVER_SWIPE_MAX_ROTATION = 8f
 
         private const val DEFAULT_BACKGROUND_COLOR = 0xFF2A2A2A.toInt()
         private const val BACKGROUND_END_COLOR = 0xFF121212.toInt()

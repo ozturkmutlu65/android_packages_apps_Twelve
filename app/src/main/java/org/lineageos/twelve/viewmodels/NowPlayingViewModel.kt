@@ -457,6 +457,24 @@ open class NowPlayingViewModel(application: Application) : TwelveViewModel(appli
         }
     }
 
+    /**
+     * Go to the previous song even if the current one has been playing for a while (unlike
+     * [seekToPrevious], which restarts it then). Used by the cover swipe.
+     */
+    fun seekToPreviousSong() {
+        mediaController.value?.let {
+            when (it.hasPreviousMediaItem()) {
+                true -> it.seekToPreviousMediaItem()
+                false -> it.seekTo(0)
+            }
+            it.play()
+        }
+    }
+
+    fun hasPreviousSong() = mediaController.value?.hasPreviousMediaItem() == true
+
+    fun hasNextSong() = mediaController.value?.hasNextMediaItem() == true
+
     fun seekToNext() {
         mediaController.value?.let {
             it.seekToNext()
