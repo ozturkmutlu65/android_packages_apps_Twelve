@@ -28,10 +28,11 @@ import androidx.media3.common.TrackSelectionParameters
 import androidx.media3.common.listen
 import androidx.media3.common.util.ExperimentalApi
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
+import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.analytics.AnalyticsListener
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
@@ -56,10 +57,11 @@ import org.lineageos.twelve.R
 import org.lineageos.twelve.TwelveApplication
 import org.lineageos.twelve.datasources.YouTubeMusicDataSource
 import org.lineageos.twelve.datasources.youtubemusic.OnlineHistory
+import org.lineageos.twelve.datasources.youtubemusic.YouTubeMusic
 import org.lineageos.twelve.datasources.youtubemusic.YouTubeMusicStreamResolver
 import org.lineageos.twelve.ext.Bundle
-import org.lineageos.twelve.ext.enableFloatOutput
 import org.lineageos.twelve.ext.autoplaySimilar
+import org.lineageos.twelve.ext.enableFloatOutput
 import org.lineageos.twelve.ext.enableOffload
 import org.lineageos.twelve.ext.mapAsync
 import org.lineageos.twelve.ext.mediaItems
@@ -213,12 +215,20 @@ class PlaybackService : MediaLibraryService() {
      * Like YouTube Music and Spotify: when an online song is playing and the queue is about to
      * end, append songs similar to it so the music never stops.
      */
+    /**
+     * Song whose stream was already fetched again after a 403, so it isn't retried forever.
+     */
+    private var staleStreamRetryMediaId: String? = null
+
     private var autoplayRequestMediaId: String? = null
     private var autoplayFailedMediaId: String? = null
     private var autoplayFailedAtMs = 0L
 
     private val autoplaySimilarListener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (mediaItem?.mediaId != staleStreamRetryMediaId) {
+                staleStreamRetryMediaId = null
+            }
             mediaItem?.let { recordOnlineHistory(it) }
             maybeAppendSimilarSongs()
         }
@@ -324,11 +334,28 @@ class PlaybackService : MediaLibraryService() {
      */
     private val skipOnSourceErrorListener = object : Player.Listener {
         override fun onPlayerError(error: PlaybackException) {
-            Log.e(
-                LOG_TAG,
-                "Playback error ${error.errorCodeName} on ${player.currentMediaItem?.mediaId}",
-                error
-            )
+            val mediaId = player.currentMediaItem?.mediaId
+
+            Log.e(LOG_TAG, "Playback error ${error.errorCodeName} on $mediaId", error)
+
+            // A 403 from googlevideo usually means the stream URL went stale: they expire, and
+            // they're tied to the IP that asked for them (switching between Wi-Fi and mobile
+            // data breaks them). Get a fresh one once before giving up on the song.
+            val responseCode = generateSequence(error as Throwable) { it.cause }
+                .filterIsInstance<HttpDataSource.InvalidResponseCodeException>()
+                .firstOrNull()
+                ?.responseCode
+            val videoId = mediaId?.toUri()
+                ?.takeIf { it.scheme == YouTubeMusicDataSource.SCHEME }
+                ?.lastPathSegment
+            if (responseCode == 403 && videoId != null && staleStreamRetryMediaId != mediaId) {
+                Log.i(LOG_TAG, "Stream of $videoId rejected, retrying with a fresh URL")
+                staleStreamRetryMediaId = mediaId
+                YouTubeMusic.client.invalidateStream(videoId)
+                player.prepare()
+                player.play()
+                return
+            }
 
             val isSourceError = error.errorCode in PlaybackException.ERROR_CODE_IO_UNSPECIFIED..
                     PlaybackException.ERROR_CODE_PARSING_MANIFEST_UNSUPPORTED
