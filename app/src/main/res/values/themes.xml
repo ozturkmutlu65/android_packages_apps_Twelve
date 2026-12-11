@@ -67,9 +67,14 @@
         <item name="iconPadding">0dp</item>
         <item name="iconTint">@android:color/white</item>
         <item name="rippleColor">#33FFFFFF</item>
+        <!-- Square button, round press highlight centered on the icon -->
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:padding">12dp</item>
+        <item name="shapeAppearance">@style/ShapeAppearance.Material3.Corner.Full</item>
     </style>
 
-    <style name="Widget.Twelve.NowPlaying.PlayButton" parent="Widget.Material3Expressive.Button.IconButton.Filled">
+    <style name="Widget.Twelve.NowPlaying.PlayButton" parent="Widget.Material3.Button.IconButton.Filled">
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:insetLeft">0dp</item>
