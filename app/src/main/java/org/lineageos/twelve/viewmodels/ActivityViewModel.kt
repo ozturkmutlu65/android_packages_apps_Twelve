@@ -25,4 +25,6 @@ class ActivityViewModel(application: Application) : TwelveViewModel(application)
         )
 
     fun refresh() = mediaRepository.refreshActivity()
+
+    val isRefreshing = mediaRepository.isActivityRefreshing
 }

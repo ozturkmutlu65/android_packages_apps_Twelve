@@ -24,7 +24,6 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -164,11 +163,11 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
                 return@setOnRefreshListener
             }
 
-            // Stop when the new page arrives, or give up after a while
+            // Stop when the data source is done, or give up after a while
             refreshJob?.cancel()
             refreshJob = viewLifecycleOwner.lifecycleScope.launch {
                 withTimeoutOrNull(REFRESH_TIMEOUT_MS) {
-                    viewModel.activity.drop(1).first { it !is FlowResult.Loading }
+                    viewModel.isRefreshing.first { !it }
                 }
                 swipeRefreshLayout.isRefreshing = false
             }
@@ -223,7 +222,7 @@ class ActivityFragment : Fragment(R.layout.fragment_activity) {
     companion object {
         private val LOG_TAG = ActivityFragment::class.simpleName!!
 
-        private const val REFRESH_TIMEOUT_MS = 30_000L
+        private const val REFRESH_TIMEOUT_MS = 20_000L
 
         private const val VIEW_TYPE_SECTION = 0
         private const val VIEW_TYPE_FEATURED = 1

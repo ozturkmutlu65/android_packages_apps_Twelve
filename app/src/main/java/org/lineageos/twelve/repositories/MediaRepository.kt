@@ -362,6 +362,11 @@ class MediaRepository(
         }
 
     /**
+     * Whether the online home page is being loaded again after a pull to refresh.
+     */
+    val isActivityRefreshing = youTubeMusicDataSource.isRefreshingActivity
+
+    /**
      * Load the online home page again.
      *
      * @return Whether anything is reloaded: local home pages update by themselves

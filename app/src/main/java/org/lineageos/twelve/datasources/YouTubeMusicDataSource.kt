@@ -15,6 +15,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
@@ -116,7 +117,16 @@ class YouTubeMusicDataSource(
      */
     private val activityRefreshTrigger = MutableStateFlow(0)
 
+    private val _isRefreshingActivity = MutableStateFlow(false)
+
+    /**
+     * Whether a pull to refresh is still loading. Tracked here rather than by watching for a
+     * new page: an unchanged page doesn't emit anything, which left the spinner on.
+     */
+    val isRefreshingActivity = _isRefreshingActivity.asStateFlow()
+
     fun refreshActivity() {
+        _isRefreshingActivity.value = true
         activityRefreshTrigger.update { it + 1 }
     }
 
@@ -148,6 +158,7 @@ class YouTubeMusicDataSource(
         val key = trigger to OnlineHistory.recent().firstOrNull()?.videoId
         val now = SystemClock.elapsedRealtime()
         cachedActivity?.takeIf { it.key == key && now - it.atMs < ACTIVITY_CACHE_MS }?.let {
+            _isRefreshingActivity.value = false
             return@mapWithInstanceOf Result.Success(it.tabs)
         }
 
@@ -248,6 +259,8 @@ class YouTubeMusicDataSource(
         if (result is Result.Success) {
             cachedActivity = CachedActivity(key, now, result.data)
         }
+
+        _isRefreshingActivity.value = false
 
         result
     }
